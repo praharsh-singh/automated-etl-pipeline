@@ -1,101 +1,70 @@
-Transaction ID,Product Name,Category,Quantity Ordered,Unit Price
-33483,Mechanical Keyboard,Accessories,0,72.8
-58555,Mechanical Keyboard,Electronics,2,145.5
-27159,Ergonomic Mouse,Electronics,3,145.09
-90077,USB-C Hub,Accessories,3,130.16
-45920,USB-C Hub,Electronics,2,54.75
-77121,Laptop Sleeve,Accessories,2,66.99
-79479,USB-C Hub,Accessories,3,129.9
-99475,Laptop Sleeve,Office Supplies,3,57.78
-29457,USB-C Hub,Accessories,4,37.88
-76557,Ergonomic Mouse,Office Supplies,4,90.17
-87189,USB-C Hub,Electronics,2,141.38
-88953,Laptop Sleeve,Electronics,4,108.96
-62995,Laptop Sleeve,Electronics,0,91.96
-50757,Ergonomic Mouse,Electronics,4,28.12
-19692,USB-C Hub,Office Supplies,4,0.0
-55758,USB-C Hub,Electronics,1,0.0
-82409,Ergonomic Mouse,Accessories,2,33.91
-81211,USB-C Hub,Accessories,1,84.97
-75697,USB-C Hub,Accessories,4,133.45
-47065,Laptop Sleeve,Office Supplies,2,115.0
-42606,USB-C Hub,Electronics,4,109.1
-21534,USB-C Hub,Electronics,1,109.84
-50397,Ergonomic Mouse,Electronics,1,63.53
-11016,Ergonomic Mouse,Office Supplies,4,54.63
-99789,Mechanical Keyboard,Accessories,3,124.26
-65591,Laptop Sleeve,Accessories,3,0.0
-99812,USB-C Hub,Electronics,1,132.05
-33247,USB-C Hub,Accessories,1,138.29
-34300,Mechanical Keyboard,Accessories,3,84.03
-84065,USB-C Hub,Office Supplies,3,82.7
-26023,Laptop Sleeve,Electronics,4,28.7
-51090,USB-C Hub,Office Supplies,2,104.57
-77221,Laptop Sleeve,Office Supplies,2,15.68
-74820,Laptop Sleeve,Office Supplies,2,36.71
-10769,Laptop Sleeve,Accessories,3,89.08
-69735,USB-C Hub,Accessories,3,0.0
-72955,Laptop Sleeve,Accessories,0,0.0
-74925,Mechanical Keyboard,Electronics,4,45.28
-77969,Laptop Sleeve,Accessories,1,111.14
-15311,Mechanical Keyboard,Electronics,1,47.03
-93104,Mechanical Keyboard,Electronics,4,58.93
-63707,Mechanical Keyboard,Accessories,0,115.78
-95305,USB-C Hub,Accessories,2,102.7
-38693,USB-C Hub,Accessories,4,129.65
-81932,USB-C Hub,Office Supplies,1,103.78
-25795,USB-C Hub,Electronics,4,113.0
-25795,USB-C Hub,Electronics,4,113.0
-25795,USB-C Hub,Electronics,4,113.0
-25795,USB-C Hub,Electronics,4,113.0
-25795,USB-C Hub,Electronics,4,113.0
-25795,USB-C Hub,Electronics,4,113.0
-10860,Laptop Sleeve,Electronics,3,136.11
-86820,Mechanical Keyboard,Accessories,3,134.76
-64886,Ergonomic Mouse,Electronics,4,120.28
-16265,Laptop Sleeve,Office Supplies,3,101.67
-92386,Mechanical Keyboard,Office Supplies,0,26.36
-47194,Mechanical Keyboard,Electronics,3,36.82
-97498,Mechanical Keyboard,Office Supplies,0,136.3
-54131,Laptop Sleeve,Office Supplies,4,96.87
-70263,Laptop Sleeve,Electronics,1,16.24
-26023,Laptop Sleeve,Electronics,4,28.7
-51090,USB-C Hub,Office Supplies,2,104.57
-77221,Laptop Sleeve,Office Supplies,0,15.68
-74820,Laptop Sleeve,Office Supplies,0,36.71
-10769,Laptop Sleeve,Accessories,3,0.0
-69735,USB-C Hub,Accessories,3,0.0
-72955,Laptop Sleeve,Accessories,4,103.01
-74925,Mechanical Keyboard,Electronics,4,45.28
-77969,Laptop Sleeve,Accessories,1,111.14
-15311,Mechanical Keyboard,Electronics,0,47.03
-93104,Mechanical Keyboard,Electronics,4,58.93
-63707,Mechanical Keyboard,Accessories,3,115.78
-95305,USB-C Hub,Accessories,2,102.7
-38693,USB-C Hub,Accessories,4,129.65
-81932,USB-C Hub,Office Supplies,1,103.78
-35658,Laptop Sleeve,Accessories,3,91.72
-94478,Mechanical Keyboard,Office Supplies,4,27.65
-28431,USB-C Hub,Electronics,4,64.64
-12747,USB-C Hub,Office Supplies,3,50.8
-69150,Laptop Sleeve,Accessories,4,47.94
-75725,USB-C Hub,Electronics,3,146.36
-94654,Laptop Sleeve,Electronics,0,68.07
-45773,Ergonomic Mouse,Electronics,3,135.43
-77435,USB-C Hub,Office Supplies,3,100.2
-66886,Ergonomic Mouse,Accessories,3,122.3
-76803,Laptop Sleeve,Electronics,4,82.86
-41551,Mechanical Keyboard,Electronics,4,92.88
-21394,USB-C Hub,Electronics,3,81.49
-79092,Laptop Sleeve,Office Supplies,4,41.36
-13890,Mechanical Keyboard,Office Supplies,1,112.53
-51606,Mechanical Keyboard,Accessories,1,52.9
-90038,Ergonomic Mouse,Office Supplies,4,18.28
-97313,Laptop Sleeve,Electronics,4,102.14
-20627,Mechanical Keyboard,Accessories,3,38.91
-18792,USB-C Hub,Electronics,2,0.0
-83969,USB-C Hub,Electronics,4,0.0
-53001,Ergonomic Mouse,Office Supplies,1,138.51
-86552,Mechanical Keyboard,Accessories,3,64.97
-33897,Laptop Sleeve,Office Supplies,4,17.09
-78148,USB-C Hub,Office Supplies,1,140.32
+Transaction ID,Product Name,Category,Quantity Ordered,Unit Price,source_file,source_row
+58555,Mechanical Keyboard,Electronics,2,145.5,february_sales.csv,3
+27159,Ergonomic Mouse,Electronics,3,145.09,february_sales.csv,4
+90077,USB-C Hub,Accessories,3,130.16,february_sales.csv,5
+45920,USB-C Hub,Electronics,2,54.75,february_sales.csv,6
+77121,Laptop Sleeve,Accessories,2,66.99,february_sales.csv,7
+79479,USB-C Hub,Accessories,3,129.9,february_sales.csv,8
+99475,Laptop Sleeve,Office Supplies,3,57.78,february_sales.csv,9
+29457,USB-C Hub,Accessories,4,37.88,february_sales.csv,10
+76557,Ergonomic Mouse,Office Supplies,4,90.17,february_sales.csv,11
+87189,USB-C Hub,Electronics,2,141.38,february_sales.csv,12
+88953,Laptop Sleeve,Electronics,4,108.96,february_sales.csv,13
+50757,Ergonomic Mouse,Electronics,4,28.12,february_sales.csv,15
+82409,Ergonomic Mouse,Accessories,2,33.91,february_sales.csv,18
+81211,USB-C Hub,Accessories,1,84.97,february_sales.csv,19
+75697,USB-C Hub,Accessories,4,133.45,february_sales.csv,20
+47065,Laptop Sleeve,Office Supplies,2,115.0,february_sales.csv,21
+42606,USB-C Hub,Electronics,4,109.1,february_sales.csv,22
+21534,USB-C Hub,Electronics,1,109.84,february_sales.csv,23
+50397,Ergonomic Mouse,Electronics,1,63.53,february_sales.csv,24
+11016,Ergonomic Mouse,Office Supplies,4,54.63,february_sales.csv,25
+99789,Mechanical Keyboard,Accessories,3,124.26,february_sales.csv,26
+99812,USB-C Hub,Electronics,1,132.05,february_sales.csv,28
+33247,USB-C Hub,Accessories,1,138.29,february_sales.csv,29
+34300,Mechanical Keyboard,Accessories,3,84.03,february_sales.csv,30
+84065,USB-C Hub,Office Supplies,3,82.7,february_sales.csv,31
+26023,Laptop Sleeve,Electronics,4,28.7,february_sales.csv,32
+51090,USB-C Hub,Office Supplies,2,104.57,february_sales.csv,33
+77221,Laptop Sleeve,Office Supplies,2,15.68,february_sales.csv,34
+74820,Laptop Sleeve,Office Supplies,2,36.71,february_sales.csv,35
+10769,Laptop Sleeve,Accessories,3,89.08,february_sales.csv,36
+74925,Mechanical Keyboard,Electronics,4,45.28,february_sales.csv,39
+77969,Laptop Sleeve,Accessories,1,111.14,february_sales.csv,40
+15311,Mechanical Keyboard,Electronics,1,47.03,february_sales.csv,41
+93104,Mechanical Keyboard,Electronics,4,58.93,february_sales.csv,42
+95305,USB-C Hub,Accessories,2,102.7,february_sales.csv,44
+38693,USB-C Hub,Accessories,4,129.65,february_sales.csv,45
+81932,USB-C Hub,Office Supplies,1,103.78,february_sales.csv,46
+25795,USB-C Hub,Electronics,4,113.0,february_sales.csv,47
+10860,Laptop Sleeve,Electronics,3,136.11,january_sales.csv,3
+86820,Mechanical Keyboard,Accessories,3,134.76,january_sales.csv,4
+64886,Ergonomic Mouse,Electronics,4,120.28,january_sales.csv,5
+16265,Laptop Sleeve,Office Supplies,3,101.67,january_sales.csv,6
+47194,Mechanical Keyboard,Electronics,3,36.82,january_sales.csv,8
+54131,Laptop Sleeve,Office Supplies,4,96.87,january_sales.csv,10
+70263,Laptop Sleeve,Electronics,1,16.24,january_sales.csv,11
+72955,Laptop Sleeve,Accessories,4,103.01,january_sales.csv,18
+63707,Mechanical Keyboard,Accessories,3,115.78,january_sales.csv,23
+35658,Laptop Sleeve,Accessories,3,91.72,january_sales.csv,27
+94478,Mechanical Keyboard,Office Supplies,4,27.65,january_sales.csv,28
+28431,USB-C Hub,Electronics,4,64.64,january_sales.csv,29
+12747,USB-C Hub,Office Supplies,3,50.8,january_sales.csv,30
+69150,Laptop Sleeve,Accessories,4,47.94,january_sales.csv,31
+75725,USB-C Hub,Electronics,3,146.36,january_sales.csv,32
+45773,Ergonomic Mouse,Electronics,3,135.43,january_sales.csv,34
+77435,USB-C Hub,Office Supplies,3,100.2,january_sales.csv,35
+66886,Ergonomic Mouse,Accessories,3,122.3,january_sales.csv,36
+76803,Laptop Sleeve,Electronics,4,82.86,january_sales.csv,37
+41551,Mechanical Keyboard,Electronics,4,92.88,january_sales.csv,38
+21394,USB-C Hub,Electronics,3,81.49,january_sales.csv,39
+79092,Laptop Sleeve,Office Supplies,4,41.36,january_sales.csv,40
+13890,Mechanical Keyboard,Office Supplies,1,112.53,january_sales.csv,41
+51606,Mechanical Keyboard,Accessories,1,52.9,january_sales.csv,42
+90038,Ergonomic Mouse,Office Supplies,4,18.28,january_sales.csv,43
+97313,Laptop Sleeve,Electronics,4,102.14,january_sales.csv,44
+20627,Mechanical Keyboard,Accessories,3,38.91,january_sales.csv,45
+53001,Ergonomic Mouse,Office Supplies,1,138.51,january_sales.csv,48
+86552,Mechanical Keyboard,Accessories,3,64.97,january_sales.csv,49
+33897,Laptop Sleeve,Office Supplies,4,17.09,january_sales.csv,50
+78148,USB-C Hub,Office Supplies,1,140.32,january_sales.csv,51

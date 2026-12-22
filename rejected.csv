@@ -1,0 +1,18 @@
+Transaction ID,Product Name,Category,Quantity Ordered,Unit Price,source_file,source_row,reason
+33483,Mechanical Keyboard,Accessories,,72.8,february_sales.csv,2,Quantity Ordered is blank
+62995,Laptop Sleeve,Electronics,,91.96,february_sales.csv,14,Quantity Ordered is blank
+19692,USB-C Hub,Office Supplies,4,,february_sales.csv,16,Unit Price is blank
+55758,USB-C Hub,Electronics,1,,february_sales.csv,17,Unit Price is blank
+65591,Laptop Sleeve,Accessories,3,,february_sales.csv,27,Unit Price is blank
+69735,USB-C Hub,Accessories,3,,february_sales.csv,37,Unit Price is blank
+72955,Laptop Sleeve,Accessories,,,february_sales.csv,38,Quantity Ordered is blank; Unit Price is blank (valid copy kept: january_sales.csv row 18)
+63707,Mechanical Keyboard,Accessories,,115.78,february_sales.csv,43,Quantity Ordered is blank (valid copy kept: january_sales.csv row 23)
+92386,Mechanical Keyboard,Office Supplies,UNKNOWN,26.36,january_sales.csv,7,Quantity Ordered is not a plain number: 'UNKNOWN'
+97498,Mechanical Keyboard,Office Supplies,,136.3,january_sales.csv,9,Quantity Ordered is blank
+77221,Laptop Sleeve,Office Supplies,five,15.68,january_sales.csv,14,Quantity Ordered is not a plain number: 'five' (valid copy kept: february_sales.csv row 34)
+74820,Laptop Sleeve,Office Supplies,,36.71,january_sales.csv,15,Quantity Ordered is blank (valid copy kept: february_sales.csv row 35)
+10769,Laptop Sleeve,Accessories,3,,january_sales.csv,16,Unit Price is blank (valid copy kept: february_sales.csv row 36)
+15311,Mechanical Keyboard,Electronics,,47.03,january_sales.csv,21,Quantity Ordered is blank (valid copy kept: february_sales.csv row 41)
+94654,Laptop Sleeve,Electronics,,68.07,january_sales.csv,33,Quantity Ordered is blank
+18792,USB-C Hub,Electronics,2,,january_sales.csv,46,Unit Price is blank
+83969,USB-C Hub,Electronics,4,ERROR_VAL,january_sales.csv,47,Unit Price is not a plain number: 'ERROR_VAL'
