@@ -54,3 +54,16 @@ def parse(trimmed: pd.DataFrame, settings: Settings) -> tuple[pd.DataFrame, pd.D
             trimmed[column.name], column.type, column.required
         )
     return typed, problems
+
+
+def output_text(trimmed: pd.DataFrame, typed: pd.DataFrame, settings: Settings) -> pd.DataFrame:
+    """Return the text that goes into the clean file.
+
+    Decimal numbers keep the text of the source file, so saving cannot alter them. Whole
+    numbers are written without a decimal part: "2.0" becomes "2".
+    """
+    text = trimmed.copy()
+    for column in settings.columns:
+        if column.type == WHOLE:
+            text[column.name] = typed[column.name].astype("string").fillna("").astype(str)
+    return text

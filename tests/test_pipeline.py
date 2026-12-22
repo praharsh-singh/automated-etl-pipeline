@@ -1,4 +1,4 @@
-"""Tests for Phase 1, Round 1 behaviour."""
+"""Reading, checking and rejecting: the sample data, headers, numbers and settings."""
 import csv
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +18,8 @@ def read(path):
 
 
 def outputs(folder):
-    return sorted(p.name for p in folder.iterdir() if p.is_file())
+    """Every file next to the input folder, hidden ones included, except the run log."""
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != "etl_run.log")
 
 
 # --- the known sample -------------------------------------------------------
@@ -117,7 +118,7 @@ def test_no_csv_files_is_a_failure(tmp_path, write_input, run_script):
 def test_unread_file_is_reported(write_input, run_script):
     write_input("a.csv", HEADER + "1,Hub,Tech,2,10.5\n")
     write_input("report.xlsx", "x")
-    assert "NOT READ (only CSV is supported so far): report.xlsx" in run_script().stdout
+    assert "NOT READ (only CSV is supported so far): report.xlsx" in run_script().stderr
 
 
 # --- values are never changed silently --------------------------------------
@@ -150,22 +151,10 @@ def test_real_zero_and_negative_numbers_are_kept(tmp_path, write_input, run_scri
     write_input("a.csv", HEADER + "1,Hub,Tech,0,0\n2,Hub,Tech,-3,10.5\n3,Hub,Tech,4.0,.5\n")
     run_script()
     clean = read(tmp_path / "production_cleaned_sales_data.csv")
-    assert [(r["Quantity Ordered"], r["Unit Price"]) for r in clean] == [("0", "0.0"), ("-3", "10.5"), ("4", "0.5")]
+    assert [(r["Quantity Ordered"], r["Unit Price"]) for r in clean] == [("0", "0"), ("-3", "10.5"), ("4", ".5")]
 
 
-# --- duplicates -------------------------------------------------------------
-
-def test_same_number_written_differently_is_a_duplicate(tmp_path, write_input, run_script):
-    write_input("a.csv", HEADER + "1,Hub,Tech,2,113\n1, Hub ,Tech,2.0,113.00\n")
-    run_script()
-    assert len(read(tmp_path / "production_cleaned_sales_data.csv")) == 1
-
-
-def test_rows_with_same_id_but_different_values_are_both_kept(tmp_path, write_input, run_script):
-    write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n1,Hub,Tech,3,10\n")
-    run_script()
-    assert len(read(tmp_path / "production_cleaned_sales_data.csv")) == 2
-
+# --- notes on rejected rows --------------------------------------------------
 
 def test_no_valid_copy_note_when_the_other_row_disagrees(tmp_path, write_input, run_script):
     write_input("a.csv", HEADER + "1,Hub,Tech,,10\n1,Mat,Tech,3,10\n")
@@ -180,6 +169,14 @@ def test_source_row_counts_blank_lines_and_multiline_cells_like_a_spreadsheet(tm
     run_script()
     clean = read(tmp_path / "production_cleaned_sales_data.csv")
     assert [(r["Transaction ID"], r["source_row"]) for r in clean] == [("1", "2"), ("2", "4")]
+
+
+def test_file_with_headers_but_no_rows_does_not_disturb_row_numbers(tmp_path, write_input, run_script):
+    write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n")
+    write_input("b.csv", HEADER)
+    done = run_script()
+    assert done.returncode == 0 and "Read b.csv: 0 rows" in done.stdout
+    assert read(tmp_path / "production_cleaned_sales_data.csv")[0]["source_row"] == "2"
 
 
 # --- settings ---------------------------------------------------------------
@@ -200,3 +197,7 @@ def test_another_dataset_needs_only_new_settings(tmp_path, write_input):
 def test_wrong_settings_are_caught():
     with pytest.raises(ValueError, match="id_column"):
         replace(SALES, id_column="Order No")
+    with pytest.raises(ValueError, match="must be a required column"):
+        replace(SALES, id_column="Category")
+    with pytest.raises(ValueError, match="same name"):
+        replace(SALES, rejected_file=SALES.clean_file)

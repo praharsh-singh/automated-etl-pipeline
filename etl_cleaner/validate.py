@@ -1,10 +1,21 @@
-"""Validate: find exact duplicates, and split rows into clean and rejected."""
+"""Validate: handle repeated rows, and split the rest into clean and rejected."""
+from dataclasses import dataclass
+
 import pandas as pd
 
 from .extract import SOURCE_FILE, SOURCE_ROW
 from .settings import Settings
 
 REASON = "reason"
+
+
+@dataclass
+class Split:
+    """Row labels and notes. Every input row is in exactly one of clean, rejected, removed."""
+    clean: pd.Index
+    rejected: pd.Series  # why each rejected row was rejected
+    removed: pd.Series   # which row each removed duplicate matches
+    review: pd.Series    # rows that are in the clean file but deserve a look, and why
 
 
 def comparable(trimmed: pd.DataFrame, typed: pd.DataFrame, settings: Settings) -> pd.DataFrame:
@@ -32,9 +43,47 @@ def join_reasons(problems: pd.DataFrame) -> pd.Series:
     return reasons
 
 
+def find_repeats(values: pd.DataFrame, files: pd.Series, settings: Settings) -> tuple[pd.Series, pd.Series]:
+    """Return two series: removed row -> the row it matches, and kept repeat -> the first such row.
+
+    Without an ID column, the number of copies kept is the most found in any one file. A line
+    that is twice in January and twice in an overlapping export is kept twice, not four times.
+    """
+    content = values.groupby(settings.column_names, sort=False, dropna=False).ngroup()
+    labels = pd.Series(values.index, index=values.index)
+    first_with_content = labels.groupby(content).transform("first")
+
+    if settings.id_column is not None or settings.remove_repeats_within_file:
+        matches = first_with_content
+    else:
+        copy_number = content.groupby([content, files], sort=False).cumcount()
+        matches = labels.groupby([content, copy_number]).transform("first")
+
+    removed = matches[matches != labels]
+    kept = first_with_content.drop(removed.index)
+    return removed, kept[kept != labels[kept.index]]
+
+
+def id_conflicts(valid: pd.Index, values: pd.DataFrame, where: pd.Series, settings: Settings) -> pd.Series:
+    """Describe valid rows that share an ID. Identical rows are already gone, so these differ."""
+    if settings.id_column is None:
+        return pd.Series(dtype=object)
+    ids = values.loc[valid, settings.id_column]
+    ids = ids[ids.duplicated(keep=False)]
+    rows_by_id: dict[str, list] = {}
+    for label, value in ids.items():
+        rows_by_id.setdefault(value, []).append(label)
+    notes = {}
+    for label, value in ids.items():
+        others = [where[other] for other in rows_by_id[value] if other != label]
+        more = f" and {len(others) - 1} more" if len(others) > 1 else ""
+        notes[label] = f"same {settings.id_column} as {others[0]}{more} but different values"
+    return pd.Series(notes, dtype=object)
+
+
 def valid_copy_notes(
     rejected: pd.Index, clean: pd.Index, values: pd.DataFrame, problems: pd.DataFrame,
-    origin: pd.DataFrame, settings: Settings,
+    where: pd.Series, settings: Settings,
 ) -> pd.Series:
     """For each rejected row, name a clean row with the same ID and no conflicting value.
 
@@ -58,8 +107,7 @@ def valid_copy_notes(
     for label, row, bad in zip(rejected, rejected_rows, rejected_problems):
         for clean_label, clean_row in by_id.get(row[id_position], []):
             if all(b != "" or mine == theirs for b, mine, theirs in zip(bad, row, clean_row)):
-                file, number = origin.loc[clean_label, [SOURCE_FILE, SOURCE_ROW]]
-                notes[label] = f"valid copy kept: {file} row {number}"
+                notes[label] = f" (valid copy kept: {where[clean_label]})"
                 break
     return notes
 
@@ -67,21 +115,31 @@ def valid_copy_notes(
 def split_rows(
     raw: pd.DataFrame, trimmed: pd.DataFrame, typed: pd.DataFrame,
     problems: pd.DataFrame, settings: Settings,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Return (clean, rejected, duplicates). Every input row lands in exactly one of them.
+) -> Split:
+    """Remove repeats, then reject unusable rows, then look at shared IDs.
 
-    Only exact duplicates are removed here, keeping the first. Rows that share an ID but
-    differ are left for the number checks, so a bad copy can never push out a good one.
+    The order matters: shared IDs are compared only among valid rows, so a bad copy can
+    never push out a good one.
     """
+    where = raw[SOURCE_FILE] + " row " + raw[SOURCE_ROW].astype(str)
     values = comparable(trimmed, typed, settings)
-    duplicate = values.duplicated(keep="first")
-    bad = (problems != "").any(axis=1)
+    removed, kept_repeats = find_repeats(values, raw[SOURCE_FILE], settings)
 
-    clean = typed[~duplicate & ~bad]
-    is_rejected = ~duplicate & bad
-    # Rejected rows show the original text, exactly as it was in the file.
-    rejected = raw[is_rejected].copy()
-    reasons = join_reasons(problems[is_rejected])
-    notes = valid_copy_notes(rejected.index, clean.index, values, problems, raw, settings)
-    rejected[REASON] = reasons + notes.where(notes == "", " (" + notes + ")")
-    return clean, rejected, raw[duplicate]
+    remaining = raw.index.drop(removed.index)
+    bad = (problems.loc[remaining] != "").any(axis=1)
+    unusable, valid = remaining[bad], remaining[~bad]
+
+    conflicts = id_conflicts(valid, values, where, settings)
+    review = "identical to " + where[kept_repeats].set_axis(kept_repeats.index)
+    clean = valid
+    if settings.reject_id_conflicts:
+        clean = valid.drop(conflicts.index)
+    else:
+        review = pd.concat([review, conflicts])
+    review = review[review.index.isin(clean)].sort_index()
+
+    reasons = join_reasons(problems.loc[unusable])
+    reasons += valid_copy_notes(unusable, clean, values, problems, where, settings)
+    if settings.reject_id_conflicts:
+        reasons = pd.concat([reasons, conflicts]).sort_index()
+    return Split(clean, reasons, "same as " + where[removed].set_axis(removed.index), review)

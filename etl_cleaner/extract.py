@@ -1,5 +1,6 @@
 """Extract: read every file as text, with clean headers and a record of origin."""
 import csv
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -63,11 +64,24 @@ def header_problems(header: list[str], settings: Settings) -> list[str]:
     return problems
 
 
-def extract(folder: Path, settings: Settings) -> tuple[pd.DataFrame, dict]:
-    """Read all files into one table of text. Stop if any file is unreadable or does not match."""
+@dataclass
+class Extracted:
+    table: pd.DataFrame
+    rows_per_file: dict[str, int]
+    # (file, header as written, clean header) for every header that was changed
+    header_changes: list[tuple[str, str, str]]
+    skipped: list[str]
+    ignored: list[str]
+
+
+def extract(folder: Path, settings: Settings) -> Extracted:
+    """Read all files into one table of text.
+
+    Every file is checked before stopping, so one run reports all the problems.
+    """
     files, ignored = find_files(folder)
     expected = {header_key(name): name for name in settings.column_names}
-    tables, problems, rows_per_file = [], [], {}
+    tables, problems, rows_per_file, header_changes = [], [], {}, []
 
     for path in files:
         try:
@@ -79,18 +93,18 @@ def extract(folder: Path, settings: Settings) -> tuple[pd.DataFrame, dict]:
         if found:
             problems.append(f"{path.name}: {', '.join(found)}")
             continue
-        table = pd.DataFrame(
-            [cells for _, cells in body],
-            columns=[expected[header_key(h)] for h in header],
-            dtype=str,
-        )[settings.column_names]
+        clean_header = [expected[header_key(h)] for h in header]
+        header_changes += [(path.name, h, c) for h, c in zip(header, clean_header) if h != c]
+        table = pd.DataFrame([cells for _, cells in body], columns=clean_header, dtype=str)
+        table = table[settings.column_names]
         table[SOURCE_FILE] = path.name
-        table[SOURCE_ROW] = [number for number, _ in body]
+        # The type is stated because a file with no rows would otherwise turn 2 into 2.0.
+        table[SOURCE_ROW] = pd.Series([number for number, _ in body], dtype="int64")
         tables.append(table)
         rows_per_file[path.name] = len(body)
 
-    if problems:
+    if problems and not (settings.skip_bad_files and tables):
         raise PipelineError("These files need fixing first:\n" + "\n".join(f"  - {p}" for p in problems))
 
     combined = pd.concat(tables, ignore_index=True)
-    return combined, {"rows_per_file": rows_per_file, "ignored": [p.name for p in ignored]}
+    return Extracted(combined, rows_per_file, header_changes, problems, [p.name for p in ignored])
