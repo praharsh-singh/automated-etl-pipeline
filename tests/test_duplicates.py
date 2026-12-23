@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from etl_cleaner.pipeline import clean_folder
+from etl_cleaner.pipeline import clean_folder, run
 from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
@@ -96,3 +96,24 @@ def test_repeats_inside_one_file_can_be_removed(tmp_path, write_input):
     write_input("a.csv", LINES_HEADER + "A1,Mug,1,2\nA1,Mug,1,2\n")
     result = clean_folder(replace(LINES, remove_repeats_within_file=True), tmp_path)
     assert len(result.clean) == 1 and len(result.review) == 0
+
+
+# --- an order number is not a row ID ----------------------------------------
+
+ORDER = LINES_HEADER + "A1,Mug,1,2\nA1,Kettle,1,30\nA1,Mug,3,2\nA2,Mug,1,2\n"
+
+
+def test_an_order_with_several_items_is_kept_whole(tmp_path, write_input, capsys):
+    write_input("a.csv", ORDER)
+    result = clean_folder(LINES, tmp_path)
+    assert len(result.clean) == 4 and len(result.rejected) == 0 and len(result.review) == 0
+    assert run(LINES, tmp_path) == 0
+    assert "CHECK" not in capsys.readouterr().err
+
+
+def test_using_an_order_number_as_row_id_gives_a_warning(tmp_path, write_input, capsys):
+    write_input("a.csv", ORDER)
+    assert run(replace(LINES, id_column="Invoice"), tmp_path) == 0
+    warning = capsys.readouterr().err
+    assert "CHECK: 3 rejected rows share a value in 'Invoice'" in warning
+    assert "remove id_column from the settings" in warning

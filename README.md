@@ -1,0 +1,152 @@
+# Clean and merge messy spreadsheets
+
+Merges CSV, Excel and JSON files into one clean table, and gives you a record of everything that was changed, removed or left out, so you can check the work instead of trusting it. You describe your columns once. After that, each run is one command.
+
+![Seven messy rows and what the tool did with each](docs/before_after.png)
+
+## What you get
+
+| File | What is in it |
+|---|---|
+| `production_cleaned_sales_data.csv` | The clean rows, each with the file and row it came from |
+| `rejected.csv` | Rows that could not be used, in their original form, with the reason |
+| `changes.csv` | One line for every cell changed in the clean rows, every cleaned header and every removed duplicate |
+| `review.csv` | Clean rows that deserve a look, such as possible repeats |
+| `quality_report.xlsx` | One page: rows in and out, and problems by file and by column ([sample](docs/sample_quality_report.xlsx), [picture](docs/quality_report.png)) |
+| `etl_run.log` | What happened on each run |
+
+Every input row ends up in exactly one place: clean, rejected or removed as a duplicate. The run stops if the numbers don't add up. Completely blank rows are skipped and not counted.
+
+![The change log](docs/change_log.png)
+
+## How it treats your data
+
+- **It doesn't guess numbers.** A blank, `UNKNOWN` or `$15.00` in a required number column sends the row to `rejected.csv`. It never becomes 0.
+- **It is careful with duplicates.** What counts as a duplicate depends on your data, so there are two ways to run it:
+  - **Several rows can share a number**, such as one order with three items. All the items are kept. A row that is repeated in another file or sheet is removed. A row that is repeated inside the same file is kept and listed in `review.csv`, because it may be real.
+  - **Every row has its own ID**, such as a payment reference. You name that column in the settings. Identical rows are then removed. Rows with the same ID but different values are all rejected, because the tool can't know which is right.
+- **It checks columns before merging.** Extra spaces, letter case and column order don't matter. If a column is missing or unexpected, the run stops and names the file.
+- **It saves everything or nothing.** If a run fails, the results of the previous run are left as they were.
+
+## Tested on real data
+
+The sample files in this repo are synthetic, with known errors. The tool was also run on [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii), a public dataset of real sales from a UK online retailer: one Excel workbook with two sheets.
+
+| | |
+|---|---|
+| Rows read | 1,067,371 |
+| Rows found in both sheets, extra copy removed | 22,523 |
+| Repeats inside a sheet, kept and listed for review | 11,812 |
+| Cells with stray spaces fixed | 208,683 |
+| Rows rejected | 0 |
+| Clean rows | 1,044,848 |
+| Time and memory, Excel in and Excel out | 93 seconds, 1.6 GB (Apple silicon Mac, Python 3.14) |
+
+Both sheets contain the same sales for 1 to 9 December 2010. Merged without this check, those rows would have added £377,488.45 to the total a second time.
+
+This also shows what "clean" doesn't mean. The clean rows still include 5 bad-debt entries with negative prices and thousands of rows priced at 0. They are valid numbers, so the tool keeps them. Rules for allowed values are not built yet.
+
+The counts were worked out a second time without the tool's code, and the Excel output was compared cell by cell with an earlier CSV run. The dataset itself is not in this repo.
+
+## File types
+
+| Type | Endings | Notes |
+|---|---|---|
+| Text | `.csv` `.tsv` `.txt` | Values separated by a comma, semicolon, tab or vertical bar, found automatically. UTF-8 or UTF-16. |
+| Excel | `.xlsx` `.xlsm` `.xls` | Every sheet is read. IDs shown as `00123` keep their zeros. |
+| JSON | `.json` `.jsonl` `.ndjson` | A list of flat records. |
+
+You can mix types in one folder. The four data files can be written as CSV or Excel.
+
+## Run it
+
+You need Python 3.12 or newer. The commands are for macOS and Linux.
+
+```
+git clone https://github.com/praharsh-singh/automated-etl-pipeline.git
+cd automated-etl-pipeline
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python etl_data_cleaner.py
+```
+
+This cleans the two sample files in `raw_corporate_reports/`. You should see 100 rows read, 14 duplicates removed, 17 rejected and 69 clean.
+
+The exit code is 0 when the run finished, 1 when it stopped without writing results, and 2 when it finished but left a file out (only if you allow that in the settings).
+
+## Use your own files
+
+1. Replace the files in `raw_corporate_reports/` with yours.
+2. Describe your columns in `etl_cleaner/settings.py`, by changing `SALES`:
+
+```python
+SALES = Settings(
+    columns=(
+        Column("Order No", TEXT, required=True),
+        Column("Item", TEXT, required=True),
+        Column("Units", WHOLE, required=True),
+        Column("Price", DECIMAL, required=True),
+        Column("Notes", TEXT),
+    ),
+    clean_file="clean_orders.xlsx",
+)
+```
+
+`required=True` means a row without that value is rejected. Without it, a blank is kept as a blank.
+
+If every row has its own ID, add a line such as `id_column="Payment Ref",`. **Don't do this with an order or invoice number that can cover several items:** the items of one order would be rejected as conflicts. The run prints a warning when rows are rejected for this reason.
+
+The other options are explained in the same file.
+
+## Use the results
+
+1. **Open `quality_report.xlsx`** to see how many rows were read, removed, rejected and kept.
+2. **Fix what is in `rejected.csv`.** Each row names the file and row it came from. Correct the value in that original file and run again. Don't put `rejected.csv` itself in the input folder. If the reason says "valid copy kept", a good version of the row is already in the clean file.
+3. **Decide on `review.csv`.** These rows are already in the clean file. If a repeat is real, do nothing. If it is a mistake, delete it from the original file and run again.
+4. **Look something up in `changes.csv`** when you want to know why a value or row is different. There is nothing to do in this file.
+
+## Limits
+
+- It checks that values are present and readable, not that they are correct. There are no rules yet for ranges, allowed values or dates; dates are kept as text.
+- Currency signs, thousands separators and decimal commas are rejected, not converted.
+- All files must have the same columns, with headers in the first row.
+- Text files in other encodings, nested JSON, and Excel formulas saved without results stop the run with a message.
+- In merged Excel cells, only the first cell has the value; the others read as blank.
+- All data is held in memory. One million rows used about 1.6 GB.
+- Excel holds 1,048,576 rows per sheet. A larger result stops the run; use CSV instead.
+- If you open a CSV result in Excel, Excel itself may drop leading zeros. Use Excel output to keep them.
+- A power cut at the moment the files are being replaced could leave a mix of old and new files.
+- PDF, XML and Google Sheets are not read directly.
+- It has been tested on macOS and Linux, not on Windows.
+
+## Tests
+
+```
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
+
+The tests use sample data with known errors, so the expected counts are exact. They also replay the change log on random messy files to confirm that it accounts for every difference, and make saving fail at each step to confirm that earlier results survive.
+
+An audit of the first version found three serious faults: duplicates were kept, unreadable numbers became 0, and a stray space in a header split a column in two. Each has a test in `tests/test_critical_findings.py` that fails on that version and passes now.
+
+## How the code is organised
+
+| File | Job |
+|---|---|
+| `etl_cleaner/settings.py` | Columns, types, rules and file names |
+| `etl_cleaner/readers.py` | Reads each file type as text |
+| `etl_cleaner/extract.py` | Checks columns and merges files |
+| `etl_cleaner/transform.py` | Trims spaces and reads numbers |
+| `etl_cleaner/validate.py` | Finds duplicates and splits clean from rejected |
+| `etl_cleaner/changes.py` | Builds the change log |
+| `etl_cleaner/report.py` | Builds the quality report |
+| `etl_cleaner/load.py` | Saves all files, or none |
+| `etl_cleaner/pipeline.py` | Runs the steps in order |
+| `get_data.py` | Makes the sample files again |
+
+## Licence and credit
+
+The code is under the [MIT licence](LICENSE).
+
+Dataset used for testing: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

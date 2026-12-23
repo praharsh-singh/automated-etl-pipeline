@@ -1,6 +1,7 @@
 """Reading, checking and rejecting: the sample data, headers, numbers and settings."""
 import csv
 from dataclasses import replace
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,26 @@ def test_sample_total(sample_data, run_script):
     clean = read(sample_data / "production_cleaned_sales_data.csv")
     total = sum(int(r["Quantity Ordered"]) * float(r["Unit Price"]) for r in clean)
     assert round(total, 2) == 16497.95
+
+
+def test_total_matches_the_raw_files_added_up_separately(sample_data, run_script):
+    """Work the total out from the raw files with none of the pipeline's code."""
+    seen, by_hand = set(), Decimal(0)
+    for path in (sample_data / "raw_corporate_reports").iterdir():
+        with open(path, newline="", encoding="utf-8") as handle:
+            for cells in list(csv.reader(handle))[1:]:
+                row = tuple(cell.strip() for cell in cells)
+                if row in seen:
+                    continue
+                seen.add(row)
+                try:
+                    by_hand += Decimal(row[3]) * Decimal(row[4])
+                except InvalidOperation:
+                    pass
+    run_script()
+    clean = read(sample_data / "production_cleaned_sales_data.csv")
+    assert sum(Decimal(r["Quantity Ordered"]) * Decimal(r["Unit Price"]) for r in clean) == by_hand
+    assert by_hand == Decimal("16497.95")
 
 
 def test_every_output_row_points_to_its_exact_input_row(sample_data, run_script):

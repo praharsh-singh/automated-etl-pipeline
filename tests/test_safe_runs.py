@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from etl_cleaner import load, pipeline
+from etl_cleaner import extract, load, pipeline
 from etl_cleaner.pipeline import run
 from etl_cleaner.settings import SALES
 
@@ -99,6 +99,48 @@ def test_interrupting_with_ctrl_c_restores_previous_results(finished_run, monkey
     monkeypatch.setattr(load.os, "replace", interrupted)
     with pytest.raises(KeyboardInterrupt):
         run(SALES, folder)
+    assert snapshot(folder) == before
+
+
+def test_input_deleted_during_the_run_is_named(finished_run, monkeypatch, capsys):
+    folder, before = finished_run
+    real = extract.find_files
+
+    def find_then_lose_one(source):
+        files, others = real(source)
+        files[0].unlink()
+        return files, others
+
+    monkeypatch.setattr(extract, "find_files", find_then_lose_one)
+    assert run(SALES, folder) == 1
+    assert "a.csv: cannot be read (FileNotFoundError" in capsys.readouterr().err
+    assert snapshot(folder) == before
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a normal user on macOS or Linux")
+@pytest.mark.parametrize("name", ["a.csv", "b.xlsx", "c.xls", "d.json"])
+def test_input_without_read_permission_is_named(finished_run, capsys, name):
+    folder, before = finished_run
+    locked = folder / SALES.input_folder / name
+    locked.write_text("x")
+    locked.chmod(0)
+    try:
+        assert run(SALES, folder) == 1
+    finally:
+        locked.chmod(0o600)
+    assert f"{name}: cannot be read (PermissionError" in capsys.readouterr().err
+    assert snapshot(folder) == before
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a normal user on macOS or Linux")
+def test_folder_that_cannot_be_written_to_keeps_previous_results(finished_run, capsys):
+    folder, before = finished_run
+    folder.chmod(0o500)
+    try:
+        assert run(SALES, folder) == 1
+    finally:
+        folder.chmod(0o700)
+    assert "cannot be written (Permission denied)" in capsys.readouterr().err
     assert snapshot(folder) == before
 
 

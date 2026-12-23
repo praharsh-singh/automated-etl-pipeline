@@ -51,5 +51,16 @@ def test_conflicts_and_unread_files_are_in_the_notes(tmp_path, write_input):
     write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n1,Hub,Tech,3,10\n")
     write_input("scan.pdf", "x")
     notes = clean_folder(SALES, tmp_path).report.notes
-    assert notes[0].startswith("2 rejected rows share a Transaction ID")
+    assert notes[0].startswith("2 rejected rows share a value in 'Transaction ID'")
     assert "Not read: scan.pdf" in notes
+
+
+def test_wrapped_headings_and_long_notes_get_enough_height(tmp_path, write_input):
+    write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n")
+    write_input("n" * 200 + ".pdf", "x")
+    assert run(SALES, tmp_path) == 0
+    sheet = openpyxl.load_workbook(tmp_path / SALES.report_file).active
+    heights = {row[0].value: sheet.row_dimensions[row[0].row].height for row in sheet.iter_rows()}
+    assert heights["Column"] == heights["Source"] == 32
+    assert heights["Not read: " + "n" * 200 + ".pdf"] == 32
+    assert next(h for text, h in heights.items() if text and text.startswith("Clean means")) == 16

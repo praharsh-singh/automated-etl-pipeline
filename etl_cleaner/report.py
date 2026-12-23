@@ -1,6 +1,7 @@
 """Quality report: one page in Excel that says what went in, what came out and why."""
 from dataclasses import dataclass
 from pathlib import Path
+from textwrap import wrap
 
 import pandas as pd
 from openpyxl import Workbook
@@ -13,7 +14,9 @@ from .settings import Settings
 
 FONT = "Calibri"
 TABLE_HEADER = PatternFill("solid", fgColor="D9E2F3")
-COLUMN_WIDTHS = [38, 15, 14, 14, 14, 14, 14, 14]
+COLUMN_WIDTHS = [36, 18, 14, 14, 14, 14, 14, 14]
+LINE_HEIGHT = 16
+NOTE_LINE = 150  # characters of a note that safely fit on one line across all columns
 
 
 @dataclass
@@ -23,6 +26,12 @@ class ReportData:
     sources: pd.DataFrame
     columns: pd.DataFrame
     notes: list[str]
+
+
+def conflict_warning(rows: int, id_column: str) -> str:
+    return (f"{rows} rejected rows share a value in '{id_column}' with another valid row but have different "
+            "values. If one such value can cover several rows, like an order with several items, it is not a row "
+            "ID: remove id_column from the settings and run again.")
 
 
 def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, split, changes: pd.DataFrame,
@@ -54,7 +63,7 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
         lines.append({
             "Column": column.name, "Type": column.type, "Required": "yes" if column.required else "no",
             "Spaces trimmed": int(changed.str.contains("trimmed").sum()),
-            "Number format changed": int(changed.str.contains("number format").sum()),
+            "Numbers reformatted": int(changed.str.contains("number format").sum()),
             "Rejected: blank": blank, "Rejected: unusable": int((found != "").sum()) - blank,
             "Blank in clean file": int((output.loc[clean, column.name] == "").sum()),
         })
@@ -64,16 +73,16 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
         notes.append(f"{split.valid_copies} of the {len(rejected)} rejected rows have a valid copy in the clean "
                      f"file, so {len(rejected) - split.valid_copies} rejected rows still need fixing.")
     if split.conflicts:
-        notes.append(f"{split.conflicts} rejected rows share a {settings.id_column} with another valid row but "
-                     "have different values. Someone must decide which is right.")
+        notes.append(conflict_warning(split.conflicts, settings.id_column))
     if len(split.review):
-        notes.append(f"{len(split.review)} clean rows are listed in {settings.review_file} because they look like "
-                     "repeats or share an ID. They were kept.")
+        notes.append(f"Clean rows listed in {settings.review_file}, because they look like repeats or share an "
+                     f"ID: {len(split.review)}. They were kept.")
     notes += [f"Left out: {problem}" for problem in skipped]
     notes += [f"Not read: {name}" for name in not_read]
-    notes.append("A clean row has every required value and readable numbers. This report does not check whether "
-                 "the values are correct, for example a price that is too high.")
-    notes.append("A row with problems in two columns is rejected once but counted in both columns above.")
+    notes.append("Clean means that required values are present and numbers are readable. It does not mean that "
+                 "the values are correct.")
+    if len(rejected):
+        notes.append("A row with problems in two columns is rejected once but counted in both columns above.")
     return ReportData(totals, sources, pd.DataFrame(lines), notes)
 
 
@@ -112,6 +121,9 @@ def write_report(data: ReportData, path: Path) -> None:
     def add_table(table: pd.DataFrame):
         numbers = [i for i, name in enumerate(table.columns) if pd.api.types.is_numeric_dtype(table[name])]
         add(list(table.columns), numbers, bold=True, fill=TABLE_HEADER)
+        # Set by hand, because Excel does not always make a row tall enough for wrapped text.
+        lines = [len(wrap(name, width - 3)) for name, width in zip(table.columns, COLUMN_WIDTHS)]
+        sheet.row_dimensions[sheet.max_row].height = LINE_HEIGHT * max(lines)
         for row in table.itertuples(index=False, name=None):
             add([value if isinstance(value, str) else int(value) for value in row], numbers)
 
@@ -130,7 +142,7 @@ def write_report(data: ReportData, path: Path) -> None:
     for note in data.notes:
         add([note])
         merge(1, len(COLUMN_WIDTHS))
-        sheet.row_dimensions[sheet.max_row].height = 16 * (1 + len(note) // 135)
+        sheet.row_dimensions[sheet.max_row].height = LINE_HEIGHT * len(wrap(note, NOTE_LINE))
 
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.paperSize = sheet.PAPERSIZE_A4

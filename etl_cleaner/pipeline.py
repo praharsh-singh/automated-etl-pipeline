@@ -11,7 +11,7 @@ from .changes import build_change_log
 from .errors import PipelineError
 from .extract import extract
 from .load import write_all, write_table
-from .report import ReportData, collect, write_report
+from .report import ReportData, collect, conflict_warning, write_report
 from .runlog import log, run_logging
 from .settings import Settings
 from .transform import output_text, parse, trim
@@ -28,6 +28,7 @@ class Result:
     review: pd.DataFrame
     changes: pd.DataFrame
     report: ReportData
+    conflicts: int            # rejected rows that share an ID with a different valid row
     rows_per_source: dict[str, int]
     skipped: list[str]
     not_read: list[str]
@@ -60,6 +61,7 @@ def clean_folder(settings: Settings, base: Path) -> Result:
         review=text.loc[split.review.index].assign(**{REASON: split.review}),
         changes=changes,
         report=collect(raw, text, problems, split, changes, source.skipped, source.not_read, settings),
+        conflicts=split.conflicts,
         rows_per_source=source.rows_per_source,
         skipped=source.skipped,
         not_read=source.not_read,
@@ -86,6 +88,8 @@ def show(result: Result, settings: Settings) -> None:
     for label, count, place in result.report.totals:
         log.info("%-26s %d  (%s)", f"{label}:", count, place)
     log.info("Report: %s", settings.report_file)
+    if result.conflicts:
+        log.warning("CHECK: %s", conflict_warning(result.conflicts, settings.id_column))
     for name in result.not_read:
         log.warning("NOT READ: %s", name)
     for problem in result.skipped:
