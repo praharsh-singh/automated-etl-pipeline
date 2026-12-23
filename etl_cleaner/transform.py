@@ -6,6 +6,7 @@ from .settings import DECIMAL, TEXT, WHOLE, Settings
 # Plain numbers only: an optional sign, digits and one decimal point. Anything else
 # (currency signs, thousands commas, "1E+05", "inf", words) is reported, not guessed.
 PLAIN_NUMBER = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)"
+EXCEL_ERRORS = ["#N/A", "#DIV/0!", "#REF!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!"]
 # Beyond 15 digits a decimal number can no longer be stored exactly.
 MAX_DIGITS = 15
 
@@ -26,11 +27,13 @@ def parse_column(text: pd.Series, kind: str, required: bool) -> tuple[pd.Series,
     blank = text == ""
     if required:
         problem[blank] = "is blank"
+    excel_error = text.isin(EXCEL_ERRORS)
+    problem[excel_error] = "is an Excel error: '" + text[excel_error] + "'"
     if kind == TEXT:
         return text, problem
 
     plain = text.str.fullmatch(PLAIN_NUMBER)
-    not_number = ~blank & ~plain
+    not_number = ~blank & ~plain & ~excel_error
     problem[not_number] = "is not a plain number: '" + text[not_number] + "'"
 
     too_long = plain & (text.str.count("[0-9]") > MAX_DIGITS)

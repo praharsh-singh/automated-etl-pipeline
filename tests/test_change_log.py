@@ -4,6 +4,7 @@ import random
 
 import pytest
 
+from etl_cleaner.changes import describe_trim
 from etl_cleaner.pipeline import run
 from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
 
@@ -84,7 +85,8 @@ def test_number_changes_are_logged_and_decimals_keep_their_text(tmp_path, write_
     run_script()
     assert read(tmp_path / SALES.clean_file)[1] == ["1", "Hub", "Tech", "2", "10.50", "a.csv", "2"]
     assert read(tmp_path / "changes.csv")[1:] == [
-        ["a.csv", "2", "Quantity Ordered", " 2.0", "2", "spaces trimmed, number format", ""]]
+        ["a.csv", "2", "Quantity Ordered", " 2.0", "2", "spaces trimmed, number format",
+         "removed 1 space at start"]]
 
 
 def test_removed_row_names_the_kept_row_it_matches(tmp_path, write_input, run_script):
@@ -94,3 +96,15 @@ def test_removed_row_names_the_kept_row_it_matches(tmp_path, write_input, run_sc
     run_script()
     assert read(tmp_path / "changes.csv")[1:] == [
         ["b.csv", "2", "", "", "", "duplicate row removed", "same as a.csv row 3"]]
+
+
+@pytest.mark.parametrize("old, new, words", [
+    ("Hub ", "Hub", "removed 1 space at end"),
+    ("  Hub", "Hub", "removed 2 spaces at start"),
+    (" Hub  ", "Hub", "removed 1 space at start, 2 spaces at end"),
+    ("\tHub", "Hub", "removed 1 blank character at start"),
+    ("   ", "", "removed 3 spaces"),
+    ("Hub", "Hub", ""),
+])
+def test_invisible_changes_are_described_in_words(old, new, words):
+    assert describe_trim(old, new) == words

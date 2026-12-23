@@ -2,6 +2,7 @@
 import platform
 import sys
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -9,7 +10,8 @@ import pandas as pd
 from .changes import build_change_log
 from .errors import PipelineError
 from .extract import extract
-from .load import write_all
+from .load import write_all, write_table
+from .report import ReportData, collect, write_report
 from .runlog import log, run_logging
 from .settings import Settings
 from .transform import output_text, parse, trim
@@ -20,17 +22,19 @@ FINISHED, STOPPED, FINISHED_WITH_SKIPPED_FILES = 0, 1, 2
 
 @dataclass
 class Result:
-    clean: pd.DataFrame       # with real number types, for calculations
-    clean_text: pd.DataFrame  # exactly what is written to the clean file
+    clean: pd.DataFrame       # with real number types, for Excel and calculations
+    clean_text: pd.DataFrame  # the same rows as text, for CSV
     rejected: pd.DataFrame
     review: pd.DataFrame
     changes: pd.DataFrame
-    rows_read: int
-    duplicates_removed: int
-    cells_changed: int
-    rows_per_file: dict[str, int]
+    report: ReportData
+    rows_per_source: dict[str, int]
     skipped: list[str]
-    ignored: list[str]
+    not_read: list[str]
+
+    @property
+    def duplicates_removed(self) -> int:
+        return int((self.changes["rule"] == "duplicate row removed").sum())
 
 
 def clean_folder(settings: Settings, base: Path) -> Result:
@@ -55,26 +59,35 @@ def clean_folder(settings: Settings, base: Path) -> Result:
         rejected=raw.loc[split.rejected.index].assign(**{REASON: split.rejected}),
         review=text.loc[split.review.index].assign(**{REASON: split.review}),
         changes=changes,
-        rows_read=len(raw),
-        duplicates_removed=len(split.removed),
-        cells_changed=len(changes) - len(split.removed) - len(source.header_changes),
-        rows_per_file=source.rows_per_file,
+        report=collect(raw, text, problems, split, changes, source.skipped, source.not_read, settings),
+        rows_per_source=source.rows_per_source,
         skipped=source.skipped,
-        ignored=source.ignored,
+        not_read=source.not_read,
     )
 
 
-def report(result: Result, settings: Settings) -> None:
-    for name, count in result.rows_per_file.items():
+def write_results(result: Result, settings: Settings, base: Path) -> None:
+    """Write the four data files and the report together."""
+    clean = result.clean if settings.clean_file.endswith(".xlsx") else result.clean_text
+    tables = {
+        settings.clean_file: clean, settings.rejected_file: result.rejected,
+        settings.changes_file: result.changes, settings.review_file: result.review,
+    }
+    writers = {
+        base / name: partial(write_table, table, file_type=Path(name).suffix) for name, table in tables.items()
+    }
+    writers[base / settings.report_file] = partial(write_report, result.report)
+    write_all(writers)
+
+
+def show(result: Result, settings: Settings) -> None:
+    for name, count in result.rows_per_source.items():
         log.info("Read %s: %d rows", name, count)
-    log.info("Rows read:                %d", result.rows_read)
-    log.info("Exact duplicates removed: %d  -> %s", result.duplicates_removed, settings.changes_file)
-    log.info("Rows rejected:            %d  -> %s", len(result.rejected), settings.rejected_file)
-    log.info("Clean rows:               %d  -> %s", len(result.clean), settings.clean_file)
-    log.info("Cells changed:            %d  -> %s", result.cells_changed, settings.changes_file)
-    log.info("Clean rows to review:     %d  -> %s", len(result.review), settings.review_file)
-    for name in result.ignored:
-        log.warning("NOT READ (only CSV is supported so far): %s", name)
+    for label, count, place in result.report.totals:
+        log.info("%-26s %d  (%s)", f"{label}:", count, place)
+    log.info("Report: %s", settings.report_file)
+    for name in result.not_read:
+        log.warning("NOT READ: %s", name)
     for problem in result.skipped:
         log.warning("SKIPPED %s", problem)
 
@@ -98,19 +111,14 @@ def _run(settings: Settings, base: Path) -> int:
     log.debug("Run started in %s (Python %s, pandas %s)", base.resolve(), platform.python_version(), pd.__version__)
     try:
         result = clean_folder(settings, base)
-        write_all({
-            base / settings.clean_file: result.clean_text,
-            base / settings.rejected_file: result.rejected,
-            base / settings.changes_file: result.changes,
-            base / settings.review_file: result.review,
-        })
+        write_results(result, settings, base)
     except PipelineError as error:
         log.error("STOPPED: %s", error)
     except Exception as error:
         log.error("STOPPED: unexpected %s: %s (details in %s)", type(error).__name__, error, settings.log_file)
         log.debug("Details", exc_info=True)
     else:
-        report(result, settings)
+        show(result, settings)
         code = FINISHED_WITH_SKIPPED_FILES if result.skipped else FINISHED
         log.debug("Run finished with exit code %d", code)
         return code

@@ -9,7 +9,7 @@ from etl_cleaner.pipeline import run
 from etl_cleaner.settings import SALES
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
-OUTPUTS = [SALES.clean_file, SALES.rejected_file, SALES.changes_file, SALES.review_file]
+OUTPUTS = [SALES.clean_file, SALES.rejected_file, SALES.changes_file, SALES.review_file, SALES.report_file]
 
 
 def snapshot(folder):
@@ -36,9 +36,9 @@ def test_bad_input_leaves_previous_results_untouched(finished_run, write_input, 
     assert "from an earlier run" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("fail_at", range(1, 9))
+@pytest.mark.parametrize("fail_at", range(1, 11))
 def test_failure_at_any_file_swap_restores_everything(finished_run, monkeypatch, capsys, fail_at):
-    """Four files, two moves each: fail at every one of the eight in turn."""
+    """Five files, two moves each: fail at every one of the ten in turn."""
     folder, before = finished_run
     real, calls = os.replace, []
 
@@ -54,7 +54,7 @@ def test_failure_at_any_file_swap_restores_everything(finished_run, monkeypatch,
     assert "cannot be written (Permission denied)" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("fail_at", range(1, 5))
+@pytest.mark.parametrize("fail_at", range(1, 6))
 def test_failure_on_a_first_run_leaves_no_files(tmp_path, write_input, monkeypatch, fail_at):
     write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n")
     real, calls = os.replace, []

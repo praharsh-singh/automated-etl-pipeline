@@ -36,8 +36,8 @@ def test_sample_counts(sample_data, run_script):
     clean = read(sample_data / "production_cleaned_sales_data.csv")
     rejected = read(sample_data / "rejected.csv")
     assert (len(clean), len(rejected)) == (69, 17)
-    assert "Rows read:                100" in done.stdout
-    assert "Exact duplicates removed: 14" in done.stdout
+    assert "Rows read:                 100" in done.stdout
+    assert "Duplicate rows removed:    14" in done.stdout
 
 
 def test_sample_total(sample_data, run_script):
@@ -108,17 +108,17 @@ def test_unreadable_file_is_named_and_nothing_is_written(tmp_path, write_input, 
     assert outputs(tmp_path) == []
 
 
-def test_no_csv_files_is_a_failure(tmp_path, write_input, run_script):
-    write_input("report.xlsx", "x")
+def test_no_supported_files_is_a_failure(tmp_path, write_input, run_script):
+    write_input("report.pdf", "x")
     done = run_script()
     assert done.returncode == 1
-    assert "No CSV files found" in done.stderr and "report.xlsx" in done.stderr
+    assert "No files to read" in done.stderr and "report.pdf" in done.stderr
 
 
 def test_unread_file_is_reported(write_input, run_script):
     write_input("a.csv", HEADER + "1,Hub,Tech,2,10.5\n")
-    write_input("report.xlsx", "x")
-    assert "NOT READ (only CSV is supported so far): report.xlsx" in run_script().stderr
+    write_input("report.pdf", "x")
+    assert "NOT READ: report.pdf" in run_script().stderr
 
 
 # --- values are never changed silently --------------------------------------
@@ -201,3 +201,5 @@ def test_wrong_settings_are_caught():
         replace(SALES, id_column="Category")
     with pytest.raises(ValueError, match="same name"):
         replace(SALES, rejected_file=SALES.clean_file)
+    with pytest.raises(ValueError, match="must end in .csv or .xlsx"):
+        replace(SALES, clean_file="clean.pdf")

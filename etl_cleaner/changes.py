@@ -7,9 +7,20 @@ from .settings import Settings
 COLUMNS = [SOURCE_FILE, SOURCE_ROW, "column", "old_value", "new_value", "rule", "detail"]
 
 
+def describe_trim(old: str, trimmed: str) -> str:
+    """Say in words what was trimmed, since a space at the end of a cell cannot be seen."""
+    if old == trimmed or old.strip() != trimmed:
+        return ""
+    start = len(old) - len(old.lstrip()) if trimmed else len(old)
+    parts = [(old[:start], "start"), (old[start + len(trimmed):], "end")]
+    kind = "space" if not old.replace(trimmed, "", 1).strip(" ") else "blank character"
+    said = [f"{len(cut)} {kind}{'s' if len(cut) > 1 else ''} at {side}" for cut, side in parts if cut]
+    return "removed " + ", ".join(said) if trimmed else f"removed {len(old)} {kind}{'s' if len(old) > 1 else ''}"
+
+
 def build_change_log(
     raw: pd.DataFrame, trimmed: pd.DataFrame, output: pd.DataFrame, clean: pd.Index,
-    removed: pd.Series, header_changes: list[tuple[str, str, str]], settings: Settings,
+    removed: pd.Series, header_changes: list[tuple[str, int, str, str]], settings: Settings,
 ) -> pd.DataFrame:
     """Compare the input text with the text written to the clean file.
 
@@ -18,7 +29,9 @@ def build_change_log(
     original text in the rejected file.
     """
     parts = [pd.DataFrame(
-        [(file, 1, new, old, new, "header cleaned", "") for file, old, new in header_changes],
+        [(file, row, new, old, new, "header cleaned",
+          describe_trim(old, new) or "matched ignoring spaces and letter case")
+         for file, row, old, new in header_changes],
         columns=COLUMNS,
     )]
     for name in settings.column_names:
@@ -31,7 +44,8 @@ def build_change_log(
         parts.append(pd.DataFrame({
             SOURCE_FILE: raw.loc[changed, SOURCE_FILE], SOURCE_ROW: raw.loc[changed, SOURCE_ROW],
             "column": name, "old_value": old[changed], "new_value": new[changed],
-            "rule": rule, "detail": "",
+            "rule": rule,
+            "detail": [describe_trim(o, s) for o, s in zip(old[changed], stripped[changed])],
         }))
     parts.append(pd.DataFrame({
         SOURCE_FILE: raw.loc[removed.index, SOURCE_FILE], SOURCE_ROW: raw.loc[removed.index, SOURCE_ROW],

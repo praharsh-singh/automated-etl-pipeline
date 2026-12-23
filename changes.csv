@@ -1,20 +1,20 @@
 source_file,source_row,column,old_value,new_value,rule,detail
-february_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,
-february_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,
-february_sales.csv,4,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-february_sales.csv,11,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-february_sales.csv,15,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-february_sales.csv,18,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-february_sales.csv,24,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-february_sales.csv,25,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
+february_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,removed 1 space at end
+february_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,removed 1 space at start
+february_sales.csv,4,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+february_sales.csv,11,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+february_sales.csv,15,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+february_sales.csv,18,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+february_sales.csv,24,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+february_sales.csv,25,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
 february_sales.csv,48,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,49,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,50,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,51,,,,duplicate row removed,same as february_sales.csv row 47
-january_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,
-january_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,
+january_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,removed 1 space at end
+january_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,removed 1 space at start
 january_sales.csv,2,,,,duplicate row removed,same as february_sales.csv row 47
-january_sales.csv,5,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
+january_sales.csv,5,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
 january_sales.csv,12,,,,duplicate row removed,same as february_sales.csv row 32
 january_sales.csv,13,,,,duplicate row removed,same as february_sales.csv row 33
 january_sales.csv,17,,,,duplicate row removed,same as february_sales.csv row 37
@@ -24,7 +24,7 @@ january_sales.csv,22,,,,duplicate row removed,same as february_sales.csv row 42
 january_sales.csv,24,,,,duplicate row removed,same as february_sales.csv row 44
 january_sales.csv,25,,,,duplicate row removed,same as february_sales.csv row 45
 january_sales.csv,26,,,,duplicate row removed,same as february_sales.csv row 46
-january_sales.csv,34,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-january_sales.csv,36,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-january_sales.csv,43,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
-january_sales.csv,48,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,
+january_sales.csv,34,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+january_sales.csv,36,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+january_sales.csv,43,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
+january_sales.csv,48,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"

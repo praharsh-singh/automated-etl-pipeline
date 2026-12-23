@@ -16,6 +16,8 @@ class Split:
     rejected: pd.Series  # why each rejected row was rejected
     removed: pd.Series   # which row each removed duplicate matches
     review: pd.Series    # rows that are in the clean file but deserve a look, and why
+    conflicts: int       # rejected rows that share an ID with a different valid row
+    valid_copies: int    # rejected rows whose valid copy is in the clean file
 
 
 def comparable(trimmed: pd.DataFrame, typed: pd.DataFrame, settings: Settings) -> pd.DataFrame:
@@ -139,7 +141,12 @@ def split_rows(
     review = review[review.index.isin(clean)].sort_index()
 
     reasons = join_reasons(problems.loc[unusable])
-    reasons += valid_copy_notes(unusable, clean, values, problems, where, settings)
+    copies = valid_copy_notes(unusable, clean, values, problems, where, settings)
+    reasons += copies
     if settings.reject_id_conflicts:
         reasons = pd.concat([reasons, conflicts]).sort_index()
-    return Split(clean, reasons, "same as " + where[removed].set_axis(removed.index), review)
+    return Split(
+        clean, reasons, "same as " + where[removed].set_axis(removed.index), review,
+        conflicts=len(conflicts) if settings.reject_id_conflicts else 0,
+        valid_copies=int((copies != "").sum()),
+    )

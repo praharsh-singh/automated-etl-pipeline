@@ -37,11 +37,13 @@ class Settings:
     # False stops the run if any file has a problem. True leaves that file out, says so,
     # and ends with exit code 2.
     skip_bad_files: bool = False
+    # The four data files can be .csv or .xlsx; the ending of the name decides.
     input_folder: str = "raw_corporate_reports"
     clean_file: str = "production_cleaned_sales_data.csv"
     rejected_file: str = "rejected.csv"
     changes_file: str = "changes.csv"
     review_file: str = "review.csv"
+    report_file: str = "quality_report.xlsx"
     log_file: str = "etl_run.log"
 
     def __post_init__(self):
@@ -56,7 +58,13 @@ class Settings:
                 raise ValueError(f"settings: id_column {self.id_column!r} is not in columns")
             if not self.columns[names.index(self.id_column)].required:
                 raise ValueError(f"settings: id_column {self.id_column!r} must be a required column")
-        outputs = [self.clean_file, self.rejected_file, self.changes_file, self.review_file, self.log_file]
+        data_files = [self.clean_file, self.rejected_file, self.changes_file, self.review_file]
+        for name in data_files:
+            if not name.endswith((".csv", ".xlsx")):
+                raise ValueError(f"settings: {name!r} must end in .csv or .xlsx")
+        if not self.report_file.endswith(".xlsx"):
+            raise ValueError(f"settings: {self.report_file!r} must end in .xlsx")
+        outputs = [*data_files, self.report_file, self.log_file]
         if len(set(outputs)) != len(outputs):
             raise ValueError("settings: two output files have the same name")
 
