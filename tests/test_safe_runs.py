@@ -9,7 +9,7 @@ from etl_cleaner.pipeline import run
 from etl_cleaner.settings import SALES
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
-OUTPUTS = [SALES.clean_file, SALES.rejected_file, SALES.changes_file, SALES.review_file, SALES.report_file]
+OUTPUTS = [SALES.clean_file, SALES.rejected_file, SALES.changes_file, SALES.review_file, SALES.workbook_file]
 
 
 def snapshot(folder):

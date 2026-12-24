@@ -37,13 +37,17 @@ class Settings:
     # False stops the run if any file has a problem. True leaves that file out, says so,
     # and ends with exit code 2.
     skip_bad_files: bool = False
-    # The four data files can be .csv or .xlsx; the ending of the name decides.
     input_folder: str = "raw_corporate_reports"
+    # The workbook to hand over: a summary, the clean data and every list, one per sheet.
+    workbook_file: str = "cleaned_data.xlsx"
+    # True also writes the lists as separate plain files, for loading into other software.
+    # This happens by itself when the data does not fit in the workbook.
+    separate_files: bool = False
+    # Names of the separate files. The ending, .csv or .xlsx, decides the type.
     clean_file: str = "production_cleaned_sales_data.csv"
     rejected_file: str = "rejected.csv"
     changes_file: str = "changes.csv"
     review_file: str = "review.csv"
-    report_file: str = "quality_report.xlsx"
     log_file: str = "etl_run.log"
 
     def __post_init__(self):
@@ -62,9 +66,9 @@ class Settings:
         for name in data_files:
             if not name.endswith((".csv", ".xlsx")):
                 raise ValueError(f"settings: {name!r} must end in .csv or .xlsx")
-        if not self.report_file.endswith(".xlsx"):
-            raise ValueError(f"settings: {self.report_file!r} must end in .xlsx")
-        outputs = [*data_files, self.report_file, self.log_file]
+        if not self.workbook_file.endswith(".xlsx"):
+            raise ValueError(f"settings: {self.workbook_file!r} must end in .xlsx")
+        outputs = [*data_files, self.workbook_file, self.log_file]
         if len(set(outputs)) != len(outputs):
             raise ValueError("settings: two output files have the same name")
 
@@ -82,4 +86,5 @@ SALES = Settings(
         Column("Unit Price", DECIMAL, required=True),
     ),
     id_column="Transaction ID",
+    separate_files=True,
 )

@@ -6,24 +6,30 @@ Merges CSV, Excel and JSON files into one clean table, and gives you a record of
 
 ## What you get
 
-| File | What is in it |
+One Excel workbook, `cleaned_data.xlsx`, with a sheet for each part ([sample](docs/sample_cleaned_data.xlsx)):
+
+| Sheet | What is in it |
 |---|---|
-| `production_cleaned_sales_data.csv` | The clean rows, each with the file and row it came from |
-| `rejected.csv` | Rows that could not be used, in their original form, with the reason |
-| `changes.csv` | One line for every cell changed in the clean rows, every cleaned header and every removed duplicate |
-| `review.csv` | Clean rows that deserve a look, such as possible repeats |
-| `quality_report.xlsx` | One page: rows in and out, and problems by file and by column ([sample](docs/sample_quality_report.xlsx), [picture](docs/quality_report.png)) |
-| `etl_run.log` | What happened on each run |
+| Summary | One page: rows in and out, and problems by file and by column ([picture](docs/summary.png)) |
+| Clean data | The finished table, with only your columns |
+| Rejected | Rows that could not be used, in their original form, with the reason and the faulty cells marked |
+| Review | Clean rows that deserve a look, such as possible repeats |
+| Changes | One line for every cell changed in the clean rows, every cleaned header and every removed duplicate |
+| Row sources | The file and row each clean row came from |
+
+The same lists can also be saved as plain CSV files, for loading into other software. That happens by itself when there are more than 100,000 rows to list, and the workbook then holds only the summary. `etl_run.log` records what happened on each run.
 
 Every input row ends up in exactly one place: clean, rejected or removed as a duplicate. The run stops if the numbers don't add up. Completely blank rows are skipped and not counted.
+
+![The Rejected sheet, with the faulty cells marked](docs/rejected.png)
 
 ![The change log](docs/change_log.png)
 
 ## How it treats your data
 
-- **It doesn't guess numbers.** A blank, `UNKNOWN` or `$15.00` in a required number column sends the row to `rejected.csv`. It never becomes 0.
+- **It doesn't guess numbers.** A blank, `UNKNOWN` or `$15.00` in a required number column sends the row to the Rejected sheet. It never becomes 0.
 - **It is careful with duplicates.** What counts as a duplicate depends on your data, so there are two ways to run it:
-  - **Several rows can share a number**, such as one order with three items. All the items are kept. A row that is repeated in another file or sheet is removed. A row that is repeated inside the same file is kept and listed in `review.csv`, because it may be real.
+  - **Several rows can share a number**, such as one order with three items. All the items are kept. A row that is repeated in another file or sheet is removed. A row that is repeated inside the same file is kept and listed for review, because it may be real.
   - **Every row has its own ID**, such as a payment reference. You name that column in the settings. Identical rows are then removed. Rows with the same ID but different values are all rejected, because the tool can't know which is right.
 - **It checks columns before merging.** Extra spaces, letter case and column order don't matter. If a column is missing or unexpected, the run stops and names the file.
 - **It saves everything or nothing.** If a run fails, the results of the previous run are left as they were.
@@ -40,7 +46,7 @@ The sample files in this repo are synthetic, with known errors. The tool was als
 | Cells with stray spaces fixed | 208,683 |
 | Rows rejected | 0 |
 | Clean rows | 1,044,848 |
-| Time and memory, Excel in and Excel out | 93 seconds, 1.6 GB (Apple silicon Mac, Python 3.14) |
+| Time and memory, reading Excel and saving the clean rows as a separate Excel file | 93 seconds, 1.6 GB (Apple silicon Mac, Python 3.14) |
 
 Both sheets contain the same sales for 1 to 9 December 2010. Merged without this check, those rows would have added £377,488.45 to the total a second time.
 
@@ -56,7 +62,7 @@ The counts were worked out a second time without the tool's code, and the Excel 
 | Excel | `.xlsx` `.xlsm` `.xls` | Every sheet is read. IDs shown as `00123` keep their zeros. |
 | JSON | `.json` `.jsonl` `.ndjson` | A list of flat records. |
 
-You can mix types in one folder. The four data files can be written as CSV or Excel.
+You can mix types in one folder.
 
 ## Run it
 
@@ -70,7 +76,7 @@ python3 -m venv .venv
 .venv/bin/python etl_data_cleaner.py
 ```
 
-This cleans the two sample files in `raw_corporate_reports/`. You should see 100 rows read, 14 duplicates removed, 17 rejected and 69 clean.
+This cleans the two sample files in `raw_corporate_reports/`. You should see 100 rows read, 14 duplicates removed, 17 rejected and 69 clean. Open `cleaned_data.xlsx` to see the result. The sample settings also save the CSV files.
 
 The exit code is 0 when the run finished, 1 when it stopped without writing results, and 2 when it finished but left a file out (only if you allow that in the settings).
 
@@ -88,7 +94,7 @@ SALES = Settings(
         Column("Price", DECIMAL, required=True),
         Column("Notes", TEXT),
     ),
-    clean_file="clean_orders.xlsx",
+    workbook_file="clean_orders.xlsx",
 )
 ```
 
@@ -100,10 +106,10 @@ The other options are explained in the same file.
 
 ## Use the results
 
-1. **Open `quality_report.xlsx`** to see how many rows were read, removed, rejected and kept.
-2. **Fix what is in `rejected.csv`.** Each row names the file and row it came from. Correct the value in that original file and run again. Don't put `rejected.csv` itself in the input folder. If the reason says "valid copy kept", a good version of the row is already in the clean file.
-3. **Decide on `review.csv`.** These rows are already in the clean file. If a repeat is real, do nothing. If it is a mistake, delete it from the original file and run again.
-4. **Look something up in `changes.csv`** when you want to know why a value or row is different. There is nothing to do in this file.
+1. **Start with the Summary sheet** to see how many rows were read, removed, rejected and kept.
+2. **Fix what is on the Rejected sheet.** Each row names the file and row it came from. Correct the value in that original file and run again. Don't put the results in the input folder. If the reason says "valid copy kept", a good version of the row is already in the clean data.
+3. **Decide on the Review sheet.** These rows are already in the clean data. If a repeat is real, do nothing. If it is a mistake, delete it from the original file and run again.
+4. **Look something up on the Changes sheet** when you want to know why a value or row is different. There is nothing to do there.
 
 ## Limits
 
@@ -114,7 +120,8 @@ The other options are explained in the same file.
 - In merged Excel cells, only the first cell has the value; the others read as blank.
 - All data is held in memory. One million rows used about 1.6 GB.
 - Excel holds 1,048,576 rows per sheet. A larger result stops the run; use CSV instead.
-- If you open a CSV result in Excel, Excel itself may drop leading zeros. Use Excel output to keep them.
+- If you open a CSV result in Excel, Excel itself may drop leading zeros. The workbook keeps them.
+- The Row sources sheet matches the Clean data sheet by row number, so sorting the clean data breaks the match.
 - A power cut at the moment the files are being replaced could leave a mix of old and new files.
 - PDF, XML and Google Sheets are not read directly.
 - It has been tested on macOS and Linux, not on Windows.
@@ -140,7 +147,8 @@ An audit of the first version found three serious faults: duplicates were kept, 
 | `etl_cleaner/transform.py` | Trims spaces and reads numbers |
 | `etl_cleaner/validate.py` | Finds duplicates and splits clean from rejected |
 | `etl_cleaner/changes.py` | Builds the change log |
-| `etl_cleaner/report.py` | Builds the quality report |
+| `etl_cleaner/report.py` | Builds the summary page |
+| `etl_cleaner/workbook.py` | Builds the workbook |
 | `etl_cleaner/load.py` | Saves all files, or none |
 | `etl_cleaner/pipeline.py` | Runs the steps in order |
 | `get_data.py` | Makes the sample files again |

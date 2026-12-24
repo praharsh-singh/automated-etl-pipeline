@@ -5,5 +5,5 @@ __pycache__/
 .DS_Store
 .env
 *.log
-quality_report.xlsx
+cleaned_data.xlsx
 ~$*

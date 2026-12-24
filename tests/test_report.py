@@ -10,7 +10,7 @@ HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
 
 
 def cells(path):
-    return [[c.value for c in row if c.value is not None] for row in openpyxl.load_workbook(path).active.iter_rows()]
+    return [[c.value for c in row if c.value is not None] for row in openpyxl.load_workbook(path)["Summary"].iter_rows()]
 
 
 def count_rows(path):
@@ -20,12 +20,12 @@ def count_rows(path):
 
 def test_sample_report(sample_data):
     assert run(SALES, sample_data) == 0
-    rows = cells(sample_data / SALES.report_file)
+    rows = cells(sample_data / SALES.workbook_file)
     for expected in [
         ["Rows read", 100, "raw_corporate_reports"],
-        ["Duplicate rows removed", 14, "changes.csv"],
-        ["Rows rejected", 17, "rejected.csv"],
-        ["Clean rows", 69, "production_cleaned_sales_data.csv"],
+        ["Duplicate rows removed", 14, "Changes"],
+        ["Rows rejected", 17, "Rejected"],
+        ["Clean rows", 69, "Clean data"],
         ["february_sales.csv", 50, 4, 8, 38],
         ["january_sales.csv", 50, 10, 9, 31],
         ["Product Name", "text", "no", 11, 0, 0, 0, 0],
@@ -38,7 +38,7 @@ def test_sample_report(sample_data):
 
 def test_report_totals_match_the_files(sample_data):
     run(SALES, sample_data)
-    totals = {row[0]: row[1] for row in cells(sample_data / SALES.report_file) if len(row) == 3}
+    totals = {row[0]: row[1] for row in cells(sample_data / SALES.workbook_file) if len(row) == 3}
     assert totals["Rows rejected"] == count_rows(sample_data / SALES.rejected_file)
     assert totals["Clean rows"] == count_rows(sample_data / SALES.clean_file)
     assert totals["Clean rows worth a review"] == count_rows(sample_data / SALES.review_file)
@@ -59,7 +59,7 @@ def test_wrapped_headings_and_long_notes_get_enough_height(tmp_path, write_input
     write_input("a.csv", HEADER + "1,Hub,Tech,2,10\n")
     write_input("n" * 200 + ".pdf", "x")
     assert run(SALES, tmp_path) == 0
-    sheet = openpyxl.load_workbook(tmp_path / SALES.report_file).active
+    sheet = openpyxl.load_workbook(tmp_path / SALES.workbook_file).active
     heights = {row[0].value: sheet.row_dimensions[row[0].row].height for row in sheet.iter_rows()}
     assert heights["Column"] == heights["Source"] == 32
     assert heights["Not read: " + "n" * 200 + ".pdf"] == 32

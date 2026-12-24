@@ -1,13 +1,13 @@
-"""Quality report: one page in Excel that says what went in, what came out and why."""
+"""Summary: one page that says what went in, what came out and why."""
 from dataclasses import dataclass
-from pathlib import Path
 from textwrap import wrap
 
 import pandas as pd
-from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.page import PageMargins
+from openpyxl.worksheet.worksheet import Worksheet
 
 from .extract import SOURCE_FILE
 from .settings import Settings
@@ -22,7 +22,7 @@ NOTE_LINE = 150  # characters of a note that safely fit on one line across all c
 @dataclass
 class ReportData:
     """The counts in the report, separate from its layout so that tests can check them."""
-    totals: list[tuple[str, int, str]]  # label, rows, where to find them
+    totals: list[tuple[str, int, str]]  # label, rows, which list has the details
     sources: pd.DataFrame
     columns: pd.DataFrame
     notes: list[str]
@@ -38,13 +38,13 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
             skipped: list[str], not_read: list[str], settings: Settings) -> ReportData:
     rejected, removed, clean = split.rejected.index, split.removed.index, split.clean
     totals = [
-        ("Rows read", len(raw), settings.input_folder),
-        ("Duplicate rows removed", len(removed), settings.changes_file),
-        ("Rows rejected", len(rejected), settings.rejected_file),
-        ("Clean rows", len(clean), settings.clean_file),
-        ("Clean rows worth a review", len(split.review), settings.review_file),
-        ("Cells changed", int(changes["rule"].str.contains("trimmed|number format").sum()), settings.changes_file),
-        ("Headers cleaned", int((changes["rule"] == "header cleaned").sum()), settings.changes_file),
+        ("Rows read", len(raw), "input"),
+        ("Duplicate rows removed", len(removed), "changes"),
+        ("Rows rejected", len(rejected), "rejected"),
+        ("Clean rows", len(clean), "clean"),
+        ("Clean rows worth a review", len(split.review), "review"),
+        ("Cells changed", int(changes["rule"].str.contains("trimmed|number format").sum()), "changes"),
+        ("Headers cleaned", int((changes["rule"] == "header cleaned").sum()), "changes"),
     ]
 
     origin = raw[SOURCE_FILE]
@@ -75,8 +75,8 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
     if split.conflicts:
         notes.append(conflict_warning(split.conflicts, settings.id_column))
     if len(split.review):
-        notes.append(f"Clean rows listed in {settings.review_file}, because they look like repeats or share an "
-                     f"ID: {len(split.review)}. They were kept.")
+        notes.append(f"Clean rows also listed for review, because they look like repeats or share an ID: "
+                     f"{len(split.review)}. They were kept.")
     notes += [f"Left out: {problem}" for problem in skipped]
     notes += [f"Not read: {name}" for name in not_read]
     notes.append("Clean means that required values are present and numbers are readable. It does not mean that "
@@ -86,10 +86,8 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
     return ReportData(totals, sources, pd.DataFrame(lines), notes)
 
 
-def write_report(data: ReportData, path: Path) -> None:
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "Quality report"
+def write_summary(sheet: Worksheet, data: ReportData, places: dict[str, str], link: bool) -> None:
+    """Fill the sheet. With link, places are sheet names and become links to those sheets."""
     sheet.sheet_view.showGridLines = False
     for position, width in enumerate(COLUMN_WIDTHS, start=1):
         sheet.column_dimensions[get_column_letter(position)].width = width
@@ -127,19 +125,27 @@ def write_report(data: ReportData, path: Path) -> None:
         for row in table.itertuples(index=False, name=None):
             add([value if isinstance(value, str) else int(value) for value in row], numbers)
 
-    sheet["A1"] = "Data quality report"
+    sheet["A1"] = "Data cleaning summary"
     sheet["A1"].font = Font(name=FONT, bold=True, size=16, color="1F3864")
     heading("Result")
     add(["", "Count", "Details in", "", ""], [1], bold=True, fill=TABLE_HEADER)
     for label, count, place in data.totals:
-        add([label, count, place], [1], bold=label == "Clean rows")
+        add([label, count, places[place]], [1], bold=label == "Clean rows")
+        if link and place != "input":
+            cell = sheet.cell(sheet.max_row, 3)
+            cell.hyperlink = Hyperlink(ref=cell.coordinate, location=f"'{places[place]}'!A1")
+            cell.font = Font(name=FONT, bold=label == "Clean rows", underline="single", color="0563C1")
         merge(3, 5)
     heading("Rows by source")
     add_table(data.sources)
     heading("Columns")
     add_table(data.columns)
     heading("Notes")
-    for note in data.notes:
+    notes = list(data.notes)
+    if link:
+        notes.append("The Row sources sheet says which file and row each clean row came from. It matches the "
+                     "Clean data sheet as delivered, before any sorting.")
+    for note in notes:
         add([note])
         merge(1, len(COLUMN_WIDTHS))
         sheet.row_dimensions[sheet.max_row].height = LINE_HEIGHT * len(wrap(note, NOTE_LINE))
@@ -151,4 +157,3 @@ def write_report(data: ReportData, path: Path) -> None:
     sheet.page_setup.fitToHeight = 1 if sheet.max_row <= 60 else 0
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
     sheet.page_margins = PageMargins(left=0.5, right=0.5, top=0.5, bottom=0.5)
-    book.save(path)

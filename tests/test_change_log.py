@@ -9,7 +9,7 @@ from etl_cleaner.pipeline import run
 from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
 
 LINES = Settings(columns=tuple(
-    Column(c.name, c.type, required=c.required) for c in SALES.columns), id_column=None)
+    Column(c.name, c.type, required=c.required) for c in SALES.columns), id_column=None, separate_files=True)
 
 
 def read(path):
