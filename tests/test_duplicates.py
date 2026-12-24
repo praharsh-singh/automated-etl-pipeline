@@ -4,10 +4,11 @@ from dataclasses import replace
 import pytest
 
 from etl_cleaner.pipeline import clean_folder, run
-from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
+from etl_cleaner.settings import DECIMAL, TEXT, WHOLE, Column, Settings
+from samples import SALES
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
-LINES = Settings(columns=(
+LINES = Settings(input_folder=SALES.input_folder, columns=(
     Column("Invoice", TEXT, required=True), Column("Product"),
     Column("Quantity", WHOLE, required=True), Column("Price", DECIMAL, required=True),
 ))
@@ -116,4 +117,4 @@ def test_using_an_order_number_as_row_id_gives_a_warning(tmp_path, write_input, 
     assert run(replace(LINES, id_column="Invoice"), tmp_path) == 0
     warning = capsys.readouterr().err
     assert "CHECK: 3 rejected rows share a value in 'Invoice'" in warning
-    assert "remove id_column from the settings" in warning
+    assert "remove row_id from the settings" in warning

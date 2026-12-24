@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from etl_cleaner.pipeline import clean_folder
-from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
+from etl_cleaner.settings import DECIMAL, TEXT, WHOLE, Column, Settings
+from samples import SALES
 
 REPO = Path(__file__).resolve().parent.parent
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
@@ -19,8 +20,8 @@ def read(path):
 
 
 def outputs(folder):
-    """Every file next to the input folder, hidden ones included, except the run log."""
-    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.name != "etl_run.log")
+    """Every file next to the input folder, hidden ones included, except the log and settings."""
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.name not in ("etl_run.log", "pipeline.yaml"))
 
 
 # --- the known sample -------------------------------------------------------
@@ -205,7 +206,7 @@ def test_file_with_headers_but_no_rows_does_not_disturb_row_numbers(tmp_path, wr
 def test_another_dataset_needs_only_new_settings(tmp_path, write_input):
     """Optional blanks are kept, and an ID column is not needed."""
     write_input("a.csv", "Invoice,Customer ID,Quantity,Price\nC1,,-2,1.5\nA2,17850,,2.5\nA2,17850,x,2.5\n")
-    settings = Settings(columns=(
+    settings = Settings(input_folder=SALES.input_folder, columns=(
         Column("Invoice", TEXT, required=True), Column("Customer ID"),
         Column("Quantity", WHOLE), Column("Price", DECIMAL, required=True),
     ))
@@ -216,7 +217,7 @@ def test_another_dataset_needs_only_new_settings(tmp_path, write_input):
 
 
 def test_wrong_settings_are_caught():
-    with pytest.raises(ValueError, match="id_column"):
+    with pytest.raises(ValueError, match="is not one of the columns"):
         replace(SALES, id_column="Order No")
     with pytest.raises(ValueError, match="must be a required column"):
         replace(SALES, id_column="Category")

@@ -10,11 +10,9 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from .extract import SOURCE_FILE, SOURCE_ROW
 from .load import EXCEL_MAX_TEXT
 from .report import FONT, write_summary
-from .settings import DECIMAL, WHOLE, Settings
-from .validate import REASON
+from .settings import DECIMAL, REASON, SOURCE_FILE, SOURCE_ROW, WHOLE, Settings
 
 # A formatted workbook is held in memory and slow to open when large. Above this many rows,
 # all lists together, it holds the summary only and the data goes to separate files.

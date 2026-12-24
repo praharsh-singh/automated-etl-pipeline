@@ -1,6 +1,6 @@
 # Clean and merge messy spreadsheets
 
-Merges CSV, Excel and JSON files into one clean table, and gives you a record of everything that was changed, removed or left out, so you can check the work instead of trusting it. You describe your columns once. After that, each run is one command.
+Merges CSV, Excel and JSON files into one clean table, and gives you a record of everything that was changed, removed or left out, so you can check the work instead of trusting it. You describe your columns once, in a short settings file. After that, each run is one command.
 
 ![Seven messy rows and what the tool did with each](docs/before_after.png)
 
@@ -31,7 +31,7 @@ Every input row ends up in exactly one place: clean, rejected or removed as a du
 - **It is careful with duplicates.** What counts as a duplicate depends on your data, so there are two ways to run it:
   - **Several rows can share a number**, such as one order with three items. All the items are kept. A row that is repeated in another file or sheet is removed. A row that is repeated inside the same file is kept and listed for review, because it may be real.
   - **Every row has its own ID**, such as a payment reference. You name that column in the settings. Identical rows are then removed. Rows with the same ID but different values are all rejected, because the tool can't know which is right.
-- **It checks columns before merging.** Extra spaces, letter case and column order don't matter. If a column is missing or unexpected, the run stops and names the file.
+- **It checks columns before merging.** Extra spaces, letter case and column order don't matter, and you can list other names for a column, such as `Qty` for `Quantity`. If a column is missing or unexpected, the run stops and names the file.
 - **It saves everything or nothing.** If a run fails, the results of the previous run are left as they were.
 
 ## Tested on real data
@@ -82,27 +82,44 @@ The exit code is 0 when the run finished, 1 when it stopped without writing resu
 
 ## Use your own files
 
-1. Replace the files in `raw_corporate_reports/` with yours.
-2. Describe your columns in `etl_cleaner/settings.py`, by changing `SALES`:
+Make a folder for the job with your files in it and a settings file called `pipeline.yaml`:
 
-```python
-SALES = Settings(
-    columns=(
-        Column("Order No", TEXT, required=True),
-        Column("Item", TEXT, required=True),
-        Column("Units", WHOLE, required=True),
-        Column("Price", DECIMAL, required=True),
-        Column("Notes", TEXT),
-    ),
-    workbook_file="clean_orders.xlsx",
-)
+```yaml
+input_folder: client_files
+workbook: results/clean_orders.xlsx
+
+columns:
+  Order ID: {type: text, required: yes, also_called: [Order No]}
+  Customer: {type: text}
+  Item:     {type: text, required: yes}
+  Quantity: {type: whole number, required: yes, also_called: [Qty]}
+  Price:    {type: decimal number, required: yes}
 ```
 
-`required=True` means a row without that value is rejected. Without it, a blank is kept as a blank.
+Check it first, then run it:
 
-If every row has its own ID, add a line such as `id_column="Payment Ref",`. **Don't do this with an order or invoice number that can cover several items:** the items of one order would be rejected as conflicts. The run prints a warning when rows are rejected for this reason.
+```
+.venv/bin/python etl_data_cleaner.py check examples/shop_orders/pipeline.yaml
+.venv/bin/python etl_data_cleaner.py run examples/shop_orders/pipeline.yaml
+```
 
-The other options are explained in the same file.
+`check` writes nothing. It says what the job will do, points out mistakes in the settings by line number, and tests your files against the columns. The example above is in `examples/shop_orders`, so you can try it: 12 rows read, 1 duplicate removed, 3 rejected and 8 clean.
+
+| Setting | What it does |
+|---|---|
+| `input_folder` | Where your files are. This and all other paths start from the folder of the settings file. |
+| `columns` | The columns in the result, in order. Types: `text`, `whole number`, `decimal number`. |
+| `required` | `yes` rejects rows without this value. Otherwise a blank stays blank. |
+| `also_called` | Other headings that mean this column. Put a heading with `#` or `:` in quotes. |
+| `workbook` | The result. Other files go next to it. |
+| `row_id` | The column that gives every row its own ID, if there is one. See the warning below. |
+| `row_id_conflicts` | `reject` (default) or `review`: what to do with rows that share an ID but differ. |
+| `repeats_in_one_file` | `review` (default) or `remove`: only used without a `row_id`. |
+| `skip_bad_files` | `yes` leaves out files with problems and says so. Otherwise the run stops. |
+| `separate_files` | `yes` also saves the lists as plain files. `file_names` changes their names. |
+| `log` | Where to keep the record of each run. |
+
+**Don't use an order or invoice number as `row_id` if it can cover several items:** the items of one order would be rejected as conflicts. The run prints a warning when rows are rejected for this reason.
 
 ## Use the results
 
@@ -115,7 +132,7 @@ The other options are explained in the same file.
 
 - It checks that values are present and readable, not that they are correct. There are no rules yet for ranges, allowed values or dates; dates are kept as text.
 - Currency signs, thousands separators and decimal commas are rejected, not converted.
-- All files must have the same columns, with headers in the first row.
+- All files must have the same columns, under the same or listed names, with headers in the first row.
 - Text files in other encodings, nested JSON, and Excel formulas saved without results stop the run with a message.
 - In merged Excel cells, only the first cell has the value; the others read as blank.
 - All data is held in memory. One million rows used about 1.6 GB.
@@ -141,7 +158,9 @@ An audit of the first version found three serious faults: duplicates were kept, 
 
 | File | Job |
 |---|---|
-| `etl_cleaner/settings.py` | Columns, types, rules and file names |
+| `etl_cleaner/cli.py` | The `run` and `check` commands |
+| `etl_cleaner/config.py` | Reads the settings file and explains mistakes in it |
+| `etl_cleaner/settings.py` | What a job needs to know |
 | `etl_cleaner/readers.py` | Reads each file type as text |
 | `etl_cleaner/extract.py` | Checks columns and merges files |
 | `etl_cleaner/transform.py` | Trims spaces and reads numbers |

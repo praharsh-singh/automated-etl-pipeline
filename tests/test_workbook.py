@@ -9,9 +9,10 @@ import pytest
 
 from etl_cleaner import workbook
 from etl_cleaner.pipeline import run
-from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
+from etl_cleaner.settings import DECIMAL, TEXT, WHOLE, Column, Settings
+from samples import SALES
 
-ORDERS = Settings(columns=(
+ORDERS = Settings(input_folder=SALES.input_folder, columns=(
     Column("Order ID", TEXT, required=True), Column("Item", TEXT),
     Column("Quantity", WHOLE, required=True), Column("Price", DECIMAL, required=True),
 ))
@@ -120,7 +121,7 @@ def test_empty_lists_say_so(tmp_path, write_input):
 
 def test_client_columns_named_like_the_added_ones(tmp_path, write_input):
     names = ("Source file", "Source row", "Problem", "Row in Clean data")
-    settings = Settings(columns=tuple(Column(n, TEXT, required=True) for n in names))
+    settings = Settings(input_folder=SALES.input_folder, columns=tuple(Column(n, TEXT, required=True) for n in names))
     write_input("a.csv", ",".join(names) + "\nf,r,p,c\nf,r,p,\n")
     assert run(settings, tmp_path) == 0
     book = load(tmp_path)
@@ -140,7 +141,7 @@ def test_data_that_does_not_fit_goes_to_separate_files(tmp_path, write_input, mo
     assert run(ORDERS, tmp_path) == 0
     book = load(tmp_path)
     assert book.sheetnames == ["Summary"]
-    assert "production_cleaned_sales_data.csv" in {cell.value for cell in book["Summary"]["C"]}
+    assert ORDERS.clean_file in {cell.value for cell in book["Summary"]["C"]}
     assert [row[1] for row in read(tmp_path / ORDERS.clean_file)[1:]] == [item, "Tea"]
     assert message in capsys.readouterr().err
 

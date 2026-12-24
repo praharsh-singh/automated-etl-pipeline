@@ -1,10 +1,10 @@
 """Change log: one line for every changed cell and every removed row."""
 import pandas as pd
 
-from .extract import SOURCE_FILE, SOURCE_ROW
-from .settings import Settings
+from .settings import SOURCE_FILE, SOURCE_ROW, Settings, header_key
 
 COLUMNS = [SOURCE_FILE, SOURCE_ROW, "column", "old_value", "new_value", "rule", "detail"]
+HEADER_CLEANED, HEADER_RENAMED = "header cleaned", "header renamed"
 
 
 def describe_trim(old: str, trimmed: str) -> str:
@@ -18,6 +18,12 @@ def describe_trim(old: str, trimmed: str) -> str:
     return "removed " + ", ".join(said) if trimmed else f"removed {len(old)} {kind}{'s' if len(old) > 1 else ''}"
 
 
+def describe_header(old: str, new: str) -> tuple[str, str]:
+    if header_key(old) != header_key(new):
+        return HEADER_RENAMED, f"the settings list '{old.strip()}' as another name for '{new}'"
+    return HEADER_CLEANED, describe_trim(old, new) or "matched ignoring spaces and letter case"
+
+
 def build_change_log(
     raw: pd.DataFrame, trimmed: pd.DataFrame, output: pd.DataFrame, clean: pd.Index,
     removed: pd.Series, header_changes: list[tuple[str, int, str, str]], settings: Settings,
@@ -29,9 +35,7 @@ def build_change_log(
     original text in the rejected file.
     """
     parts = [pd.DataFrame(
-        [(file, row, new, old, new, "header cleaned",
-          describe_trim(old, new) or "matched ignoring spaces and letter case")
-         for file, row, old, new in header_changes],
+        [(file, row, new, old, new, *describe_header(old, new)) for file, row, old, new in header_changes],
         columns=COLUMNS,
     )]
     for name in settings.column_names:

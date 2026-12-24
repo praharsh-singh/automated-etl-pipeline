@@ -1,4 +1,5 @@
 """Shared helpers. Every end-to-end test runs in its own temporary folder."""
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ def run_script(request, tmp_path):
     script = Path(request.config.getoption("--script")).resolve()
 
     def run():
+        shutil.copy(REPO / "pipeline.yaml", tmp_path)
         return subprocess.run([sys.executable, str(script)], cwd=tmp_path, capture_output=True, text=True)
 
     return run

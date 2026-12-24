@@ -4,7 +4,7 @@ import csv
 import openpyxl
 
 from etl_cleaner.pipeline import clean_folder, run
-from etl_cleaner.settings import SALES
+from samples import SALES
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
 
@@ -42,7 +42,7 @@ def test_report_totals_match_the_files(sample_data):
     assert totals["Rows rejected"] == count_rows(sample_data / SALES.rejected_file)
     assert totals["Clean rows"] == count_rows(sample_data / SALES.clean_file)
     assert totals["Clean rows worth a review"] == count_rows(sample_data / SALES.review_file)
-    assert (totals["Cells changed"] + totals["Headers cleaned"] + totals["Duplicate rows removed"]
+    assert (totals["Cells changed"] + totals["Headings changed"] + totals["Duplicate rows removed"]
             == count_rows(sample_data / SALES.changes_file))
     assert totals["Rows read"] == totals["Clean rows"] + totals["Rows rejected"] + totals["Duplicate rows removed"]
 

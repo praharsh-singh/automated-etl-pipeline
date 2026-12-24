@@ -18,6 +18,7 @@ import openpyxl
 import xlrd
 
 from .errors import PipelineError
+from .settings import header_key
 
 DELIMITERS = [",", ";", "\t", "|"]
 
@@ -31,11 +32,6 @@ class Table:
     header_row: int = 1                # 0 when the file has no header row (JSON)
     hint: str = ""                     # added to error messages about this table
     empty_sheets: list[str] = field(default_factory=list)
-
-
-def header_key(header: str) -> str:
-    """Reduce a header to what identifies it: letter case and extra spaces do not count."""
-    return " ".join(header.split()).casefold()
 
 
 # --- CSV, TSV and TXT --------------------------------------------------------

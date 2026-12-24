@@ -13,7 +13,8 @@ import pytest
 from etl_cleaner import load
 from etl_cleaner.errors import PipelineError
 from etl_cleaner.pipeline import clean_folder, run
-from etl_cleaner.settings import SALES, TEXT, Column, Settings
+from etl_cleaner.settings import TEXT, Column, Settings
+from samples import SALES
 
 DATA = Path(__file__).parent / "data"
 COLUMNS = SALES.column_names
@@ -109,7 +110,7 @@ def test_excel_values_read_as_the_user_sees_them(tmp_path, folder):
     book = openpyxl.load_workbook(path)
     book["S"]["A2"].number_format = "00000"
     book.save(path)
-    settings = Settings(columns=(Column("ID", TEXT), Column("Value", TEXT)))
+    settings = Settings(input_folder=SALES.input_folder, columns=(Column("ID", TEXT), Column("Value", TEXT)))
     result = clean_folder(settings, tmp_path)
     assert list(result.clean["ID"]) == ["00123", "7", "8", "9", "10", "100000000000000000000"]
     assert list(result.clean["Value"]) == [

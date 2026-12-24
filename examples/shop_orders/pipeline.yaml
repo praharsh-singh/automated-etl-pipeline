@@ -1,0 +1,12 @@
+# A small shop with two order files that use different headings.
+# One order can have several rows, so there is no row_id.
+
+input_folder: client_files
+workbook: results/clean_orders.xlsx
+
+columns:
+  Order ID: {type: text, required: yes, also_called: [Order No]}
+  Customer: {type: text}
+  Item:     {type: text, required: yes}
+  Quantity: {type: whole number, required: yes, also_called: [Qty]}
+  Price:    {type: decimal number, required: yes}

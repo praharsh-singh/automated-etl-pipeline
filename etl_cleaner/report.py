@@ -9,8 +9,8 @@ from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.page import PageMargins
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .extract import SOURCE_FILE
-from .settings import Settings
+from .changes import HEADER_CLEANED, HEADER_RENAMED
+from .settings import SOURCE_FILE, Settings
 
 FONT = "Calibri"
 TABLE_HEADER = PatternFill("solid", fgColor="D9E2F3")
@@ -31,7 +31,7 @@ class ReportData:
 def conflict_warning(rows: int, id_column: str) -> str:
     return (f"{rows} rejected rows share a value in '{id_column}' with another valid row but have different "
             "values. If one such value can cover several rows, like an order with several items, it is not a row "
-            "ID: remove id_column from the settings and run again.")
+            "ID: remove row_id from the settings and run again.")
 
 
 def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, split, changes: pd.DataFrame,
@@ -44,7 +44,7 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
         ("Clean rows", len(clean), "clean"),
         ("Clean rows worth a review", len(split.review), "review"),
         ("Cells changed", int(changes["rule"].str.contains("trimmed|number format").sum()), "changes"),
-        ("Headers cleaned", int((changes["rule"] == "header cleaned").sum()), "changes"),
+        ("Headings changed", int(changes["rule"].isin([HEADER_CLEANED, HEADER_RENAMED]).sum()), "changes"),
     ]
 
     origin = raw[SOURCE_FILE]

@@ -13,9 +13,9 @@ from .extract import extract
 from .load import write_all, write_table
 from .report import ReportData, collect, conflict_warning
 from .runlog import log, run_logging
-from .settings import Settings
+from .settings import REASON, Settings
 from .transform import output_text, parse, trim
-from .validate import REASON, split_rows
+from .validate import split_rows
 from .workbook import CHANGES, CLEAN, REJECTED, REVIEW, why_data_does_not_fit, write_workbook
 
 FINISHED, STOPPED, FINISHED_WITH_SKIPPED_FILES = 0, 1, 2
@@ -135,10 +135,13 @@ def run(settings: Settings, base: Path = Path(".")) -> int:
     2  finished, but at least one file was left out (only with skip_bad_files)
     """
     try:
+        for name in (settings.workbook_file, settings.log_file, settings.clean_file, settings.rejected_file,
+                     settings.changes_file, settings.review_file):
+            (base / name).parent.mkdir(parents=True, exist_ok=True)
         with run_logging(base / settings.log_file):
             return _run(settings, base)
     except OSError as error:
-        print(f"STOPPED: {settings.log_file} cannot be written ({error.strerror or error})", file=sys.stderr)
+        print(f"STOPPED: {error.filename or settings.log_file} cannot be written ({error.strerror or error})", file=sys.stderr)
         return STOPPED
 
 

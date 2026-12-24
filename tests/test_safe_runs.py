@@ -6,7 +6,7 @@ import pytest
 
 from etl_cleaner import extract, load, pipeline
 from etl_cleaner.pipeline import run
-from etl_cleaner.settings import SALES
+from samples import SALES
 
 HEADER = "Transaction ID,Product Name,Category,Quantity Ordered,Unit Price\n"
 OUTPUTS = [SALES.clean_file, SALES.rejected_file, SALES.changes_file, SALES.review_file, SALES.workbook_file]

@@ -5,11 +5,8 @@ from pathlib import Path
 import pandas as pd
 
 from .errors import PipelineError
-from .readers import READERS, Table, header_key, read_file
-from .settings import Settings
-
-SOURCE_FILE = "source_file"
-SOURCE_ROW = "source_row"
+from .readers import READERS, Table, read_file
+from .settings import SOURCE_FILE, SOURCE_ROW, Settings, header_key
 
 
 @dataclass
@@ -53,11 +50,15 @@ def drop_blank_columns(table: Table) -> list[str]:
 
 def header_problems(header: list[str], settings: Settings) -> list[str]:
     """Compare one table's headers with the expected columns."""
-    expected = {header_key(name): name for name in settings.column_names}
-    keys = [header_key(h) for h in header]
-    problems = [f"missing column '{name}'" for key, name in expected.items() if key not in keys]
-    problems += [f"unexpected column '{h.strip()}'" for h, k in zip(header, keys) if k not in expected]
-    problems += [f"column '{name}' appears more than once" for k, name in expected.items() if keys.count(k) > 1]
+    headings = settings.headings
+    meant = [headings.get(header_key(h)) for h in header]
+    problems = [f"missing column '{name}'" for name in settings.column_names if name not in meant]
+    problems += [f"unexpected column '{h.strip()}'" for h, name in zip(header, meant) if name is None]
+    for name in settings.column_names:
+        found = [h.strip() for h, m in zip(header, meant) if m == name]
+        if len(found) > 1:
+            same = len({header_key(h) for h in found}) == 1
+            problems.append(f"column '{name}' appears more than once" + ("" if same else f": {', '.join(found)}"))
     return problems
 
 
@@ -67,7 +68,7 @@ def extract(folder: Path, settings: Settings) -> Extracted:
     Every file is checked before stopping, so one run reports all the problems.
     """
     files, others = find_files(folder)
-    expected = {header_key(name): name for name in settings.column_names}
+    expected = settings.headings
     frames, problems, rows_per_source, header_changes, not_read = [], [], {}, [], [p.name for p in others]
 
     for path in files:
@@ -94,6 +95,10 @@ def extract(folder: Path, settings: Settings) -> Extracted:
             rows_per_source[table.name] = len(table.rows)
 
     if problems and not (settings.skip_bad_files and frames):
-        raise PipelineError("These files need fixing first:\n" + "\n".join(f"  - {p}" for p in problems))
+        text = "These files need fixing first:\n" + "\n".join(f"  - {p}" for p in problems)
+        if any("missing column" in p and "unexpected column" in p for p in problems):
+            text += ("\nIf an unexpected column is a missing one under another name, add that name to "
+                     "'also_called' for the column in the settings file.")
+        raise PipelineError(text)
 
     return Extracted(pd.concat(frames, ignore_index=True), rows_per_source, header_changes, problems, not_read)

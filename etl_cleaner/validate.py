@@ -3,10 +3,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from .extract import SOURCE_FILE, SOURCE_ROW
-from .settings import Settings
-
-REASON = "reason"
+from .settings import SOURCE_FILE, SOURCE_ROW, Settings
 
 
 @dataclass

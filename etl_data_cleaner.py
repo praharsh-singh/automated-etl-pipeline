@@ -1,12 +1,12 @@
-"""Run the cleaning pipeline: python etl_data_cleaner.py
+"""Merge and clean spreadsheets.
 
-Reads the CSV, TSV, TXT, Excel and JSON files in raw_corporate_reports/ under the current folder.
-Columns, types and file names are set in etl_cleaner/settings.py.
+    python etl_data_cleaner.py                   run the job in pipeline.yaml
+    python etl_data_cleaner.py run shop.yaml     run another job
+    python etl_data_cleaner.py check shop.yaml   check a job without writing anything
 """
 import sys
 
-from etl_cleaner.pipeline import run
-from etl_cleaner.settings import SALES
+from etl_cleaner.cli import main
 
 if __name__ == "__main__":
-    sys.exit(run(SALES))
+    sys.exit(main())

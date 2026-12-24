@@ -1,0 +1,23 @@
+# Settings for the sample files. Copy this file for a new job and change it.
+# File and folder names are relative to the folder this file is in.
+
+input_folder: raw_corporate_reports
+workbook: cleaned_data.xlsx
+
+# Only when every row has its own ID. Leave it out for order or invoice numbers
+# that can cover several rows.
+row_id: Transaction ID
+
+# Also save the lists as plain files. Without this, only the workbook is saved.
+separate_files: yes
+file_names:
+  clean: production_cleaned_sales_data.csv
+
+# The columns, in the order you want them in the result.
+# Types: text, whole number, decimal number.
+columns:
+  Transaction ID:   {type: text, required: yes}
+  Product Name:     {type: text}
+  Category:         {type: text}
+  Quantity Ordered: {type: whole number, required: yes}
+  Unit Price:       {type: decimal number, required: yes}

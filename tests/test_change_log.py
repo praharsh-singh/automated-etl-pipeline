@@ -6,7 +6,8 @@ import pytest
 
 from etl_cleaner.changes import describe_trim
 from etl_cleaner.pipeline import run
-from etl_cleaner.settings import DECIMAL, SALES, TEXT, WHOLE, Column, Settings
+from etl_cleaner.settings import DECIMAL, TEXT, WHOLE, Column, Settings
+from samples import SALES
 
 LINES = Settings(columns=tuple(
     Column(c.name, c.type, required=c.required) for c in SALES.columns), id_column=None, separate_files=True)
