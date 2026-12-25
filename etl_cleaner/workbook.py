@@ -2,6 +2,7 @@
 import io
 import re
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -12,7 +13,8 @@ from openpyxl.utils import get_column_letter
 
 from .load import EXCEL_MAX_TEXT
 from .report import FONT, write_summary
-from .settings import DECIMAL, REASON, SOURCE_FILE, SOURCE_ROW, WHOLE, Settings
+from .settings import DATE, DECIMAL, REASON, SOURCE_FILE, SOURCE_ROW, WHOLE, Settings
+from .values import date_text
 
 # A formatted workbook is held in memory and slow to open when large. Above this many rows,
 # all lists together, it holds the summary only and the data goes to separate files.
@@ -25,6 +27,7 @@ HEADER_FONT = Font(name=FONT, bold=True, color="FFFFFF")
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 BODY_FONT = Font(name=FONT)
 BAD_CELL = PatternFill("solid", fgColor="F8CBAD")
+UNUSUAL_CELL = PatternFill("solid", fgColor="FFE699")
 ROW_LINE = Border(bottom=Side(style="thin", color="D9D9D9"))
 # The indent keeps numbers clear of the next column and headings clear of the filter button.
 RIGHT, LEFT = Alignment(horizontal="right", indent=2), Alignment(horizontal="left", indent=1)
@@ -46,6 +49,16 @@ def why_data_does_not_fit(result) -> str:
     return ""
 
 
+# Excel's calendar is unreliable before this day, so earlier dates are written as text.
+FIRST_EXCEL_DATE = datetime(1900, 3, 1)
+
+
+def date_format(dates: pd.Series) -> str:
+    """Show the time only when some date has one."""
+    timed = any(len(date_text(date)) > 10 for date in dates.dropna())
+    return "yyyy-mm-dd hh:mm:ss" if timed else "yyyy-mm-dd"
+
+
 def decimal_format(text: pd.Series) -> str:
     """Two decimals like money, or more when the data has more."""
     longest = text.str.extract(r"\.([0-9]*)$")[0].str.len().max()
@@ -53,13 +66,13 @@ def decimal_format(text: pd.Series) -> str:
 
 
 def add_sheet(book: Workbook, title: str, table: pd.DataFrame, formats: dict[str, str],
-              bad_cells: pd.DataFrame | None = None) -> None:
-    """Add a table. Columns named in formats hold numbers; all others are stored as text."""
+              marked: pd.DataFrame | None = None, color: PatternFill | None = None) -> None:
+    """Add a table. Columns named in formats hold numbers or dates; all others are stored as text."""
     sheet = book.create_sheet(title)
     for position, name in enumerate(table.columns, start=1):
         number_format = formats.get(name)
         values = table[name].astype(object).where(table[name].notna(), None).tolist()
-        flagged = bad_cells[name].tolist() if bad_cells is not None and name in bad_cells else None
+        flagged = marked[name].tolist() if marked is not None and name in marked else None
         alignment = RIGHT if number_format else LEFT
 
         cell = sheet.cell(1, position, name)
@@ -70,13 +83,16 @@ def add_sheet(book: Workbook, title: str, table: pd.DataFrame, formats: dict[str
             cell = sheet.cell(row, position)
             cell.font, cell.border, cell.alignment = BODY_FONT, ROW_LINE, alignment
             if flagged and flagged[row - 2]:
-                cell.fill = BAD_CELL
+                cell.fill = color
             if value is None or value == "":
+                continue
+            if isinstance(value, datetime) and value < FIRST_EXCEL_DATE:
+                cell.value, cell.data_type = date_text(value), "s"
                 continue
             cell.value = value
             if number_format:
                 cell.number_format = number_format
-                longest = max(longest, len(f"{value:,.2f}"))
+                longest = max(longest, len(number_format if isinstance(value, datetime) else f"{value:,.2f}"))
             else:
                 # Stored as text, so 00123 keeps its zeros and "=1+1" is not run as a formula.
                 cell.data_type = "s"
@@ -103,8 +119,10 @@ def add_data_sheets(book: Workbook, result, settings: Settings) -> None:
 
     file, row, clean_row = own("Source file"), own("Source row"), own("Row in Clean data")
     formats = {
-        column.name: "0" if column.type == WHOLE else decimal_format(result.clean_text[column.name])
-        for column in settings.columns if column.type in (WHOLE, DECIMAL)
+        column.name: "0" if column.type == WHOLE
+        else decimal_format(result.clean_text[column.name]) if column.type == DECIMAL
+        else date_format(result.clean[column.name])
+        for column in settings.columns if column.type in (WHOLE, DECIMAL, DATE)
     }
     add_sheet(book, CLEAN, result.clean[names], formats)
 
@@ -114,8 +132,9 @@ def add_data_sheets(book: Workbook, result, settings: Settings) -> None:
         return pd.concat([front, table[names]], axis=1)
 
     # The client's own columns are shown as text here, exactly as they were in the file.
-    add_sheet(book, REJECTED, with_origin(result.rejected, "Problem"), {row: "0"}, result.bad_cells)
-    add_sheet(book, REVIEW, with_origin(result.review, "Why to check"), {row: "0"})
+    add_sheet(book, REJECTED, with_origin(result.rejected, "Problem"), {row: "0"}, result.bad_cells, BAD_CELL)
+    add_sheet(book, REVIEW, with_origin(result.review, "Why to check"), {row: "0"},
+              result.unusual_cells, UNUSUAL_CELL)
     add_sheet(book, CHANGES, result.changes.set_axis(
         [file, row, "Column", "Before", "After", "What changed", "Detail"], axis=1), {row: "0"})
 

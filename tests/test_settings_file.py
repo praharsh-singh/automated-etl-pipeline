@@ -82,7 +82,7 @@ def test_names_that_yaml_would_normally_change(job):
 
 @pytest.mark.parametrize("change, message", [
     (("type: text,", "typ: text,"), "line 3: unknown setting 'typ' in column 'Order ID'. Did you mean 'type'?"),
-    (("Price: decimal number", "Price: decimal"), "line 5: the type of column 'Price' must be text or whole number or decimal number, not 'decimal'"),
+    (("Price: decimal number", "Price: decimal"), "line 5: the type of column 'Price' must be one of: text, whole number, decimal number, date; not 'decimal'. Did you mean 'decimal number'?"),
     (("required: yes, also_called: Qty", "required: maybe"), "line 4: 'required' of column 'Quantity' must be yes or no, not 'maybe'"),
     (("input_folder: in", "input_foldr: in"), "line 1: unknown setting 'input_foldr' in the settings. Did you mean 'input_folder'?"),
     (("input_folder: in", "input_foldr: in"), "'input_folder' is missing"),
@@ -151,8 +151,8 @@ def test_files_with_different_headings_are_merged(job, tmp_path):
             ["Order ID", "Quantity", "Price", "Notes"], ["1", "2", "3", "x"], ["4", "5", "6", "y"]]
     with open(tmp_path / "changes.csv", newline="", encoding="utf-8") as handle:
         changes = {row[3]: (row[4], row[5], row[6]) for row in csv.reader(handle)}
-    assert changes["Ref  #"] == ("Order ID", "header renamed", "the settings list 'Ref  #' as another name for 'Order ID'")
-    assert changes["PRICE"][1] == "header cleaned"
+    assert changes["Ref  #"] == ("Order ID", "heading renamed", "the settings list 'Ref  #' as another name for 'Order ID'")
+    assert changes["PRICE"][1] == "heading cleaned"
 
 
 def test_two_headings_for_one_column_stop_the_run(job, capsys):
@@ -215,5 +215,5 @@ def test_the_shop_example_needs_only_its_settings_file(tmp_path):
     assert main(["run", str(tmp_path / "shop" / "pipeline.yaml")]) == 0
     book = openpyxl.load_workbook(tmp_path / "shop" / "results" / "clean_orders.xlsx")
     assert {name: book[name].max_row - 1 for name in book.sheetnames[1:]} == {
-        "Clean data": 8, "Rejected": 3, "Review": 1, "Changes": 6, "Row sources": 8}
+        "Clean data": 10, "Rejected": 2, "Review": 2, "Changes": 13, "Row sources": 10}
     assert sorted(row[0].value for row in book["Clean data"].iter_rows(min_row=2)).count("1001") == 2

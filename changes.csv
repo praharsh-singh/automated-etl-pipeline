@@ -1,6 +1,6 @@
 source_file,source_row,column,old_value,new_value,rule,detail
-february_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,removed 1 space at end
-february_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,removed 1 space at start
+february_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,heading cleaned,removed 1 space at end
+february_sales.csv,1,Product Name, Product Name,Product Name,heading cleaned,removed 1 space at start
 february_sales.csv,4,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
 february_sales.csv,11,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
 february_sales.csv,15,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
@@ -11,8 +11,8 @@ february_sales.csv,48,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,49,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,50,,,,duplicate row removed,same as february_sales.csv row 47
 february_sales.csv,51,,,,duplicate row removed,same as february_sales.csv row 47
-january_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,header cleaned,removed 1 space at end
-january_sales.csv,1,Product Name, Product Name,Product Name,header cleaned,removed 1 space at start
+january_sales.csv,1,Transaction ID,Transaction ID ,Transaction ID,heading cleaned,removed 1 space at end
+january_sales.csv,1,Product Name, Product Name,Product Name,heading cleaned,removed 1 space at start
 january_sales.csv,2,,,,duplicate row removed,same as february_sales.csv row 47
 january_sales.csv,5,Product Name, Ergonomic Mouse ,Ergonomic Mouse,spaces trimmed,"removed 1 space at start, 1 space at end"
 january_sales.csv,12,,,,duplicate row removed,same as february_sales.csv row 32

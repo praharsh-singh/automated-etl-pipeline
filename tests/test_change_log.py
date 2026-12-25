@@ -1,6 +1,7 @@
 """The change log must account for every difference between the input and the clean file."""
 import csv
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -11,6 +12,13 @@ from samples import SALES
 
 LINES = Settings(columns=tuple(
     Column(c.name, c.type, required=c.required) for c in SALES.columns), id_column=None, separate_files=True)
+
+RULES = replace(LINES, columns=(
+    Column("Transaction ID", required=True), Column("Product Name", letter_case="upper"),
+    Column("Category", same_as=(("Tech", ("T", "Technology")),)),
+    Column("Quantity Ordered", WHOLE, required=True, min=1.0),
+    Column("Unit Price", DECIMAL, required=True, currency=("$",), max=10.0),
+))
 
 
 def read(path):
@@ -29,13 +37,13 @@ def replay(folder, settings=SALES):
 
     changes = read(folder / settings.changes_file)[1:]
     for file, number, column, old, new, rule, _ in changes:
-        if rule == "header cleaned":
+        if rule == "heading cleaned":
             header_of[file][header_of[file].index(old)] = new
     for file, number, column, old, new, rule, _ in changes:
         key = (file, int(number))
         if rule == "duplicate row removed":
             del cells[key]
-        elif rule != "header cleaned":
+        elif rule != "heading cleaned":
             position = header_of[file].index(column)
             assert cells[key][position] == old, "the log does not quote the real old value"
             cells[key][position] = new
@@ -57,10 +65,10 @@ def test_sample_change_counts(sample_data, run_script):
     run_script()
     rules = [row[5] for row in read(sample_data / "changes.csv")[1:]]
     assert {rule: rules.count(rule) for rule in set(rules)} == {
-        "header cleaned": 4, "spaces trimmed": 11, "duplicate row removed": 14}
+        "heading cleaned": 4, "spaces trimmed": 11, "duplicate row removed": 14}
 
 
-@pytest.mark.parametrize("settings", [SALES, LINES], ids=["with ID", "without ID"])
+@pytest.mark.parametrize("settings", [SALES, LINES, RULES], ids=["with ID", "without ID", "with rules"])
 def test_replaying_the_log_on_random_messy_files(tmp_path, settings, capsys):
     pick = random.Random(7)
     for attempt in range(25):

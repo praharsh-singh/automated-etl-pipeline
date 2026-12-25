@@ -7,7 +7,8 @@ from .config import load_settings
 from .errors import PipelineError
 from .extract import extract
 from .pipeline import FINISHED, STOPPED, run
-from .settings import Settings
+from .settings import DATE, Column, Settings
+from .values import DAY_FIRST, DEFAULT_STYLE, date_text
 
 DEFAULT_FILE = "pipeline.yaml"
 
@@ -17,6 +18,33 @@ class Parser(argparse.ArgumentParser):
         """Exit code 2 means "finished with files left out", so a wrong command must not use it."""
         self.print_usage(sys.stderr)
         self.exit(STOPPED, f"STOPPED: {message}\n")
+
+
+def describe_rules(column: Column) -> list[str]:
+    rules = []
+    if column.currency:
+        rules.append(f"removes the sign {' or '.join(column.currency)}; any other currency is rejected")
+    if column.written_as != DEFAULT_STYLE:
+        rules.append(f"reads numbers written like {column.written_as}")
+    if column.type == DATE:
+        rules.append(f"reads 03/04/2024 as {'3 April' if column.order == DAY_FIRST else 'March 4'} 2024"
+                     if column.order else "rejects dates like 03/04/2024, because no order is set")
+    for name, variants in column.same_as:
+        rules.append(f"writes {', '.join(variants)} as {name}")
+    if column.letter_case:
+        rules.append(f"writes everything in {column.letter_case} case")
+    usual = []
+    for word, limit in (("at least", column.min), ("at most", column.max)):
+        if limit is not None:
+            usual.append(f"{word} {date_text(limit) if column.type == DATE else format(limit, '.15g')}")
+    if column.allowed:
+        usual.append(f"one of {', '.join(column.allowed)}")
+    if column.pattern:
+        usual.append(f"like {column.pattern}")
+    if usual:
+        rules.append(f"expects {' and '.join(usual)}; other values go to "
+                     f"{'Rejected' if column.reject_unusual else 'Review'}")
+    return rules
 
 
 def describe(settings: Settings) -> list[str]:
@@ -34,6 +62,7 @@ def describe(settings: Settings) -> list[str]:
         extra = ", required" if column.required else ""
         other = f", also called {', '.join(column.also_called)}" if column.also_called else ""
         lines.append(f"  {column.name}: {column.type}{extra}{other}")
+        lines += [f"      {rule}" for rule in describe_rules(column)]
     return lines
 
 

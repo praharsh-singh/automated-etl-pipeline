@@ -28,9 +28,9 @@ def test_sample_report(sample_data):
         ["Clean rows", 69, "Clean data"],
         ["february_sales.csv", 50, 4, 8, 38],
         ["january_sales.csv", 50, 10, 9, 31],
-        ["Product Name", "text", "no", 11, 0, 0, 0, 0],
-        ["Quantity Ordered", "whole number", "yes", 0, 0, 8, 2, 0],
-        ["Unit Price", "decimal number", "yes", 0, 0, 7, 1, 0],
+        ["Product Name", "text", "no", 11, 0, 0, 0, 0, 0],
+        ["Quantity Ordered", "whole number", "yes", 0, 0, 8, 2, 0, 0],
+        ["Unit Price", "decimal number", "yes", 0, 0, 7, 1, 0, 0],
         ["6 of the 17 rejected rows have a valid copy in the clean file, so 11 rejected rows still need fixing."],
     ]:
         assert expected in rows

@@ -7,6 +7,7 @@ workbook: results/clean_orders.xlsx
 columns:
   Order ID: {type: text, required: yes, also_called: [Order No]}
   Customer: {type: text}
+  Date:     {type: date, order: day first}
   Item:     {type: text, required: yes}
-  Quantity: {type: whole number, required: yes, also_called: [Qty]}
-  Price:    {type: decimal number, required: yes}
+  Quantity: {type: whole number, required: yes, also_called: [Qty], min: 1}
+  Price:    {type: decimal number, required: yes, currency: "$", min: 0}

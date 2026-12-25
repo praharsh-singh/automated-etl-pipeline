@@ -4,11 +4,15 @@ The values come from a settings file such as pipeline.yaml, read by config.py. N
 contains the column names of any dataset.
 """
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+
+from .values import DEFAULT_STYLE
 
 TEXT = "text"
 WHOLE = "whole number"
 DECIMAL = "decimal number"
+DATE = "date"
 
 # Columns that the tool adds to its tables. A client's column with one of these names would
 # be overwritten.
@@ -25,6 +29,23 @@ class Column:
     required: bool = False
     # Other headings that mean this column, such as "Qty" for "Quantity".
     also_called: tuple[str, ...] = ()
+
+    # Numbers: signs that may be written with the number, and how it is written.
+    currency: tuple[str, ...] = ()
+    written_as: str = DEFAULT_STYLE
+    # Dates: "day first" or "month first" for dates like 03/04/2024. None rejects those.
+    order: str | None = None
+    # Text: one spelling for several, as (spelling, (variants...)), and one letter case.
+    same_as: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    letter_case: str | None = None
+
+    # What is usual. A value outside these is kept and listed for review, because it may be
+    # real, like a refund. With reject_unusual the row is rejected instead.
+    min: float | datetime | None = None
+    max: float | datetime | None = None
+    allowed: tuple[str, ...] = ()
+    pattern: str | None = None
+    reject_unusual: bool = False
 
 
 def header_key(header: str) -> str:
@@ -78,7 +99,7 @@ class Settings:
                 if other != column.name or heading == column.name and names.count(heading) > 1:
                     raise ValueError(f"the heading {heading!r} is used for two columns")
         for column in self.columns:
-            if column.type not in (TEXT, WHOLE, DECIMAL):
+            if column.type not in (TEXT, WHOLE, DECIMAL, DATE):
                 raise ValueError(f"unknown type {column.type!r} for {column.name!r}")
         if self.id_column is not None:
             if self.id_column not in names:

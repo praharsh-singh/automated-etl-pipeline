@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from .changes import build_change_log
+from .changes import ROW_REMOVED, build_change_log
 from .errors import PipelineError
 from .extract import extract
 from .load import write_all, write_table
 from .report import ReportData, collect, conflict_warning
 from .runlog import log, run_logging
-from .settings import REASON, Settings
-from .transform import output_text, parse, trim
+from .settings import DECIMAL, REASON, WHOLE, Settings
+from .transform import parse, trim
 from .validate import split_rows
 from .workbook import CHANGES, CLEAN, REJECTED, REVIEW, why_data_does_not_fit, write_workbook
 
@@ -28,6 +28,7 @@ class Result:
     rejected: pd.DataFrame
     bad_cells: pd.DataFrame   # for each rejected row, True in the columns that are to blame
     review: pd.DataFrame
+    unusual_cells: pd.DataFrame  # for each row to review, True in the columns with unusual values
     changes: pd.DataFrame
     report: ReportData
     conflicts: int            # rejected rows that share an ID with a different valid row
@@ -37,7 +38,7 @@ class Result:
 
     @property
     def duplicates_removed(self) -> int:
-        return int((self.changes["rule"] == "duplicate row removed").sum())
+        return int((self.changes["rule"] == ROW_REMOVED).sum())
 
 
 def clean_folder(settings: Settings, base: Path) -> Result:
@@ -45,29 +46,29 @@ def clean_folder(settings: Settings, base: Path) -> Result:
     source = extract(base / settings.input_folder, settings)
     raw = source.table
     trimmed = trim(raw, settings)
-    typed, problems = parse(trimmed, settings)
-    split = split_rows(raw, trimmed, typed, problems, settings)
+    parsed = parse(trimmed, settings, source.real_numbers)
+    split = split_rows(raw, parsed, settings)
 
     placed = split.clean.append([split.rejected.index, split.removed.index])
     if len(placed) != len(raw) or not placed.is_unique:
         raise PipelineError(f"Internal check failed: {len(raw)} rows read but {len(placed)} accounted for")
 
-    bad_cells = problems.loc[split.rejected.index] != ""
+    bad_cells = parsed.problems.loc[split.rejected.index] != ""
     if settings.id_column is not None:
         bad_cells.loc[~bad_cells.any(axis=1), settings.id_column] = True  # only the shared ID is wrong
 
-    text = output_text(trimmed, typed, settings)
     changes = build_change_log(
-        raw, trimmed, text, split.clean, split.removed, source.header_changes, settings
+        raw, trimmed, parsed.text, split.clean, split.removed, source.header_changes, settings
     )
     return Result(
-        clean=typed.loc[split.clean],
-        clean_text=text.loc[split.clean],
+        clean=parsed.typed.loc[split.clean],
+        clean_text=parsed.text.loc[split.clean],
         rejected=raw.loc[split.rejected.index].assign(**{REASON: split.rejected}),
         bad_cells=bad_cells,
-        review=text.loc[split.review.index].assign(**{REASON: split.review}),
+        review=parsed.text.loc[split.review.index].assign(**{REASON: split.review}),
+        unusual_cells=parsed.unusual.loc[split.review.index] != "",
         changes=changes,
-        report=collect(raw, text, problems, split, changes, source.skipped, source.not_read, settings),
+        report=collect(raw, parsed, split, changes, source.skipped, source.not_read, settings),
         conflicts=split.conflicts,
         rows_per_source=source.rows_per_source,
         skipped=source.skipped,
@@ -97,8 +98,10 @@ def write_results(result: Result, settings: Settings, base: Path) -> Written:
     writers = {base / settings.workbook_file: partial(write_workbook, result, settings, places, not reason)}
     separate = settings.separate_files or bool(reason)
     if separate:
+        numbers = [c.name for c in settings.columns if c.type in (WHOLE, DECIMAL)]
+        excel = result.clean_text.assign(**{name: result.clean[name] for name in numbers})
         tables = {
-            "clean": result.clean if settings.clean_file.endswith(".xlsx") else result.clean_text,
+            "clean": excel if settings.clean_file.endswith(".xlsx") else result.clean_text,
             "rejected": result.rejected, "changes": result.changes, "review": result.review,
         }
         for key, table in tables.items():

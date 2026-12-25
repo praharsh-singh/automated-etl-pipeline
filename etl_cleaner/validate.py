@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from .settings import SOURCE_FILE, SOURCE_ROW, Settings
+from .transform import Parsed
 
 
 @dataclass
@@ -17,18 +18,16 @@ class Split:
     valid_copies: int    # rejected rows whose valid copy is in the clean file
 
 
-def comparable(trimmed: pd.DataFrame, typed: pd.DataFrame, settings: Settings) -> pd.DataFrame:
+def comparable(parsed: Parsed, settings: Settings) -> pd.DataFrame:
     """One text form per value, so that 113 and 113.0 in a number column count as equal.
 
-    Values that could not be read as numbers keep their original text.
+    Dates and listed spellings already have one form. Unreadable values keep their original text.
     """
-    result = pd.DataFrame(index=trimmed.index)
+    result = pd.DataFrame(index=parsed.text.index)
     for name in settings.column_names:
-        if pd.api.types.is_numeric_dtype(typed[name]):
-            as_number = typed[name].astype("Float64").astype("string")
-            result[name] = as_number.fillna(trimmed[name].astype("string"))
-        else:
-            result[name] = trimmed[name].astype("string")
+        result[name] = parsed.text[name].astype("string")
+        if pd.api.types.is_numeric_dtype(parsed.typed[name]):
+            result[name] = parsed.typed[name].astype("Float64").astype("string").fillna(result[name])
     return result
 
 
@@ -111,17 +110,14 @@ def valid_copy_notes(
     return notes
 
 
-def split_rows(
-    raw: pd.DataFrame, trimmed: pd.DataFrame, typed: pd.DataFrame,
-    problems: pd.DataFrame, settings: Settings,
-) -> Split:
+def split_rows(raw: pd.DataFrame, parsed: Parsed, settings: Settings) -> Split:
     """Remove repeats, then reject unusable rows, then look at shared IDs.
 
     The order matters: shared IDs are compared only among valid rows, so a bad copy can
     never push out a good one.
     """
     where = raw[SOURCE_FILE] + " row " + raw[SOURCE_ROW].astype(str)
-    values = comparable(trimmed, typed, settings)
+    values, problems = comparable(parsed, settings), parsed.problems
     removed, kept_repeats = find_repeats(values, raw[SOURCE_FILE], settings)
 
     remaining = raw.index.drop(removed.index)
@@ -135,7 +131,12 @@ def split_rows(
         clean = valid.drop(conflicts.index)
     else:
         review = pd.concat([review, conflicts])
-    review = review[review.index.isin(clean)].sort_index()
+    unusual = parsed.unusual.loc[clean]
+    unusual = join_reasons(unusual[(unusual != "").any(axis=1)])
+    review = pd.concat([review[review.index.isin(clean)], unusual])
+    if not review.index.is_unique:  # a row can be both a repeat and unusual
+        review = review.groupby(level=0).agg("; ".join)
+    review = review.sort_index()
 
     reasons = join_reasons(problems.loc[unusable])
     copies = valid_copy_notes(unusable, clean, values, problems, where, settings)

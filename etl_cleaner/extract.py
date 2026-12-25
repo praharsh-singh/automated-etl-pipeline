@@ -5,13 +5,16 @@ from pathlib import Path
 import pandas as pd
 
 from .errors import PipelineError
-from .readers import READERS, Table, read_file
+from .readers import READERS, RealNumber, Table, read_file
 from .settings import SOURCE_FILE, SOURCE_ROW, Settings, header_key
+from .values import NUMBER_STYLES
 
 
 @dataclass
 class Extracted:
     table: pd.DataFrame
+    # For columns written like 1.234,56: True where the cell held a real number, not text
+    real_numbers: pd.DataFrame
     # Rows per source. A source is a file, or one sheet of a workbook: "sales.xlsx [2024]".
     rows_per_source: dict[str, int]
     # (source, row, header as written, clean header) for every header that was changed
@@ -69,7 +72,8 @@ def extract(folder: Path, settings: Settings) -> Extracted:
     """
     files, others = find_files(folder)
     expected = settings.headings
-    frames, problems, rows_per_source, header_changes, not_read = [], [], {}, [], [p.name for p in others]
+    comma_columns = [c.name for c in settings.columns if NUMBER_STYLES[c.written_as][2] == ","]
+    frames, real, problems, rows_per_source, header_changes, not_read = [], [], [], {}, [], [p.name for p in others]
 
     for path in files:
         try:
@@ -92,6 +96,10 @@ def extract(folder: Path, settings: Settings) -> Extracted:
             # The type is stated because a table with no rows would otherwise turn 2 into 2.0.
             frame[SOURCE_ROW] = pd.Series([number for number, _ in table.rows], dtype="int64")
             frames.append(frame)
+            positions = {name: clean_header.index(name) for name in comma_columns}
+            real.append(pd.DataFrame(
+                {name: [isinstance(cells[i], RealNumber) for _, cells in table.rows]
+                 for name, i in positions.items()}, index=range(len(table.rows)), dtype=bool))
             rows_per_source[table.name] = len(table.rows)
 
     if problems and not (settings.skip_bad_files and frames):
@@ -101,4 +109,4 @@ def extract(folder: Path, settings: Settings) -> Extracted:
                      "'also_called' for the column in the settings file.")
         raise PipelineError(text)
 
-    return Extracted(pd.concat(frames, ignore_index=True), rows_per_source, header_changes, problems, not_read)
+    return Extracted(pd.concat(frames, ignore_index=True), pd.concat(real, ignore_index=True), rows_per_source, header_changes, problems, not_read)

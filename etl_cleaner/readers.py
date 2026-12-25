@@ -68,6 +68,10 @@ def read_delimited(path: Path, expected: set[str]) -> list[Table]:
 
 # --- Excel -------------------------------------------------------------------
 
+class RealNumber(str):
+    """The text of a cell that holds a real number, as opposed to a number typed as text."""
+
+
 def excel_text(value, number_format: str = "") -> str:
     """The text of one Excel value.
 
@@ -81,10 +85,12 @@ def excel_text(value, number_format: str = "") -> str:
         return "TRUE" if value else "FALSE"
     if isinstance(value, float):
         text = format(Decimal(format(value, ".15g")), "f")
-        value = int(value) if value.is_integer() and abs(value) < 1e15 else text
+        if not value.is_integer() or abs(value) >= 1e15:
+            return RealNumber(text)
+        value = int(value)
     if isinstance(value, int):
         zeros = len(number_format) if number_format and set(number_format) == {"0"} else 0
-        return str(value).zfill(zeros)
+        return RealNumber(str(value).zfill(zeros))
     if isinstance(value, datetime):
         return value.date().isoformat() if value.time() == time(0) else value.isoformat(sep=" ")
     if isinstance(value, (date, time)):
@@ -204,7 +210,7 @@ def unique_keys(pairs: list[tuple]) -> dict:
 
 def parse_json(text: str):
     """Numbers stay as the text in the file, so 10.50 is not turned into 10.5."""
-    return json.loads(text, parse_int=str, parse_float=str, parse_constant=str, object_pairs_hook=unique_keys)
+    return json.loads(text, parse_int=RealNumber, parse_float=RealNumber, parse_constant=str, object_pairs_hook=unique_keys)
 
 
 def read_json(path: Path, expected: set[str]) -> list[Table]:

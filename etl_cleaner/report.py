@@ -9,12 +9,13 @@ from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.page import PageMargins
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .changes import HEADER_CLEANED, HEADER_RENAMED
+from .changes import HEADER_CLEANED, HEADER_RENAMED, ROW_REMOVED
 from .settings import SOURCE_FILE, Settings
+from .transform import Parsed
 
 FONT = "Calibri"
 TABLE_HEADER = PatternFill("solid", fgColor="D9E2F3")
-COLUMN_WIDTHS = [36, 18, 14, 14, 14, 14, 14, 14]
+COLUMN_WIDTHS = [34, 18, 12, 13, 13, 13, 13, 13, 13]
 LINE_HEIGHT = 16
 NOTE_LINE = 150  # characters of a note that safely fit on one line across all columns
 
@@ -34,8 +35,8 @@ def conflict_warning(rows: int, id_column: str) -> str:
             "ID: remove row_id from the settings and run again.")
 
 
-def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, split, changes: pd.DataFrame,
-            skipped: list[str], not_read: list[str], settings: Settings) -> ReportData:
+def collect(raw: pd.DataFrame, parsed: Parsed, split, changes: pd.DataFrame, skipped: list[str],
+            not_read: list[str], settings: Settings) -> ReportData:
     rejected, removed, clean = split.rejected.index, split.removed.index, split.clean
     totals = [
         ("Rows read", len(raw), "input"),
@@ -43,7 +44,7 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
         ("Rows rejected", len(rejected), "rejected"),
         ("Clean rows", len(clean), "clean"),
         ("Clean rows worth a review", len(split.review), "review"),
-        ("Cells changed", int(changes["rule"].str.contains("trimmed|number format").sum()), "changes"),
+        ("Cells changed", int((~changes["rule"].isin([HEADER_CLEANED, HEADER_RENAMED, ROW_REMOVED])).sum()), "changes"),
         ("Headings changed", int(changes["rule"].isin([HEADER_CLEANED, HEADER_RENAMED]).sum()), "changes"),
     ]
 
@@ -58,14 +59,16 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
 
     lines = []
     for column in settings.columns:
-        found, changed = problems.loc[rejected, column.name], changes[changes["column"] == column.name]["rule"]
+        found, changed = parsed.problems.loc[rejected, column.name], changes[changes["column"] == column.name]["rule"]
+        changed = changed[~changed.isin([HEADER_CLEANED, HEADER_RENAMED])]
         blank = int((found == "is blank").sum())
         lines.append({
             "Column": column.name, "Type": column.type, "Required": "yes" if column.required else "no",
             "Spaces trimmed": int(changed.str.contains("trimmed").sum()),
-            "Numbers reformatted": int(changed.str.contains("number format").sum()),
+            "Values rewritten": int((changed != "spaces trimmed").sum()),
             "Rejected: blank": blank, "Rejected: unusable": int((found != "").sum()) - blank,
-            "Blank in clean file": int((output.loc[clean, column.name] == "").sum()),
+            "Unusual, to review": int((parsed.unusual.loc[clean, column.name] != "").sum()),
+            "Blank in clean data": int((parsed.text.loc[clean, column.name] == "").sum()),
         })
 
     notes = []
@@ -75,11 +78,12 @@ def collect(raw: pd.DataFrame, output: pd.DataFrame, problems: pd.DataFrame, spl
     if split.conflicts:
         notes.append(conflict_warning(split.conflicts, settings.id_column))
     if len(split.review):
-        notes.append(f"Clean rows also listed for review, because they look like repeats or share an ID: "
+        notes.append(f"Clean rows also listed for review, because they look like repeats, share an ID or have "
+                     f"unusual values: "
                      f"{len(split.review)}. They were kept.")
     notes += [f"Left out: {problem}" for problem in skipped]
     notes += [f"Not read: {name}" for name in not_read]
-    notes.append("Clean means that required values are present and numbers are readable. It does not mean that "
+    notes.append("Clean means that required values are present and numbers and dates are readable. It does not mean that "
                  "the values are correct.")
     if len(rejected):
         notes.append("A row with problems in two columns is rejected once but counted in both columns above.")

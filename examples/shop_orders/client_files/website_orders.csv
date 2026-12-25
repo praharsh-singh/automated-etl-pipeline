@@ -1,9 +1,10 @@
-Order ID , Customer,Item,Quantity,Price
-1001,Asha Rao,Coffee beans 1kg,2,18.50
-1001,Asha Rao,Paper filters,1,4.00
-1002, Ben Cole ,Mug,4,7.25
-1003,Chen Li,Coffee beans 1kg,two,18.50
-1004,Dina Shah,Kettle,1,
-1005,Evan Fox,Mug,1,7.25
-1005,Evan Fox,Mug,1,7.25
-1006,Fatima Noor,Grinder,1,42.00
+Order ID , Customer,Date,Item,Quantity,Price
+1001,Asha Rao,01/12/2024,Coffee beans 1kg,2,18.50
+1001,Asha Rao,01/12/2024,Paper filters,1,4.00
+1002, Ben Cole ,02/12/2024,Mug,4,7.25
+1003,Chen Li,02/12/2024,Coffee beans 1kg,two,18.50
+1004,Dina Shah,03/12/2024,Kettle,1,
+1005,Evan Fox,04/12/2024,Mug,1,7.25
+1005,Evan Fox,04/12/2024,Mug,1,7.25
+1006,Fatima Noor,05/12/2024,Grinder,1,42.00
+1009,Ivy Chen,06/12/2024,Mug,0,7.25
